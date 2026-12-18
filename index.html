@@ -39,8 +39,8 @@ input,select{font-family:inherit;font-size:16px}
 .star{color:#B45309;letter-spacing:1px}
 .av{border-radius:50%;background:#1B1E22;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
 .wk{text-align:left;width:100%;display:flex;gap:12px;align-items:flex-start;color:#1B1E22}
-.nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-top:1px solid #E2E0DA;padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
-.nav button{min-height:48px;border:0;border-radius:10px;font-size:14px;font-weight:700;background:transparent;color:#5B6168}
+.nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #E2E0DA;padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
+.nav button{min-height:48px;border:0;border-radius:10px;font-size:13px;font-weight:700;background:transparent;color:#5B6168}
 .nav button.on{background:#FDEBDD;color:#9A3412}
 .demo{background:#FEF3C7;color:#78350F;font-size:12px;text-align:center;padding:6px 10px}
 .rate{width:44px;height:44px;border:0;background:transparent;font-size:30px;line-height:1;padding:0;color:#CFCCC4}
@@ -75,6 +75,14 @@ const W=[
  {id:7,ini:'PS',nombre:'Pedro Sánchez',oficio:'Chalán',muni:'Villa de Álvarez',precio:'A tratar',rating:4.3,obras:6,disp:true,dispTxt:'Disponible hoy',herr:'Trae herramienta básica',tool:'basica'}
 ];
 const TOOLTAG={completa:'Herramienta completa',basica:'Herramienta básica',no:'Sin herramienta'};
+const PROV=[
+ {id:1,nombre:'Ferretera El Volcán',giro:'Ferreterías',muni:'Colima',dir:'Av. Ejemplo 123, Centro',horario:'Lun a sáb, 7:30 am a 7 pm',destacado:true,promo:'10% en cemento y varilla para trabajadores con INE verificada',extra:'Entrega a obra en Colima y Villa de Álvarez',ini:'EV'},
+ {id:2,nombre:'Rentas El Nevado',giro:'Renta de maquinaria',muni:'Villa de Álvarez',dir:'Carretera Ejemplo km 4',horario:'Lun a sáb, 8 am a 6 pm',destacado:true,promo:'Revolvedora 1 saco: $450 el día, andamio $35 el día por cuerpo',extra:'Retroexcavadora con operador por hora',ini:'RN'},
+ {id:3,nombre:'Concretos La Parota',giro:'Concreteras',muni:'Tecomán',dir:'Parque Industrial Ejemplo',horario:'Lun a sáb, 6 am a 5 pm',destacado:false,promo:'Premezclado con bomba para losas',extra:'Pedido mínimo 3 m³',ini:'CP'},
+ {id:4,nombre:'Materiales Los Volcanes',giro:'Materiales',muni:'Manzanillo',dir:'Calle Ejemplo 45, Santiago',horario:'Lun a vie, 8 am a 6 pm',destacado:false,promo:'Block, arena y grava con flete incluido',extra:'Crédito a constructores registrados',ini:'MV'},
+ {id:5,nombre:'Ferre-Tlaco Armería',giro:'Ferreterías',muni:'Armería',dir:'Av. Ejemplo 8',horario:'Todos los días, 8 am a 8 pm',destacado:false,promo:'',extra:'Herramienta eléctrica y plomería',ini:'FT'}
+];
+const GIROS=['Todos','Ferreterías','Renta de maquinaria','Concreteras','Materiales'];
 const TIPOS=['Constructora','Contratista','Desarrolladora de vivienda','Despacho de arquitectura o ingeniería','Maestro de obra','Particular (mi casa o local)'];
 const PLANES=[
  ['Contratista','$299 / mes','Contratistas y constructores chicos','Contactos ilimitados, 3 vacantes activas, ver calificaciones y disponibilidad.',true],
@@ -82,7 +90,7 @@ const PLANES=[
  ['Trabajador Verificado','$49 / mes','Oficios y profesionistas','INE verificada, perfil con precio y fotos, avisos de vacantes por WhatsApp.'],
  ['Cuadrilla','$129 / mes','Maestros de obra con equipo','Perfil de equipo para hasta 8 personas.']
 ];
-const S={screen:'inicio',hist:[],oficio:'Todos',muni:'Todos',soloDisp:false,soloTool:false,selId:1,regSel:['Albañil oficial'],showAll:false,q:'',regTool:'completa',aTratar:false,publicada:false,toast:false,jalo:false,tipo:'Constructora',rate:0};
+const S={screen:'inicio',hist:[],oficio:'Todos',muni:'Todos',soloDisp:false,soloTool:false,selId:1,regSel:['Albañil oficial'],showAll:false,q:'',regTool:'completa',aTratar:false,publicada:false,toast:false,jalo:false,tipo:'Constructora',rate:0,giro:'Todos',provToast:0};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const stars=r=>{const n=Math.round(r);return '★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n)};
@@ -94,7 +102,7 @@ function set(o){Object.assign(S,o);render()}
 function pickReg(o){const c=S.regSel;if(c.includes(o)){if(c.length>1)S.regSel=c.filter(x=>x!==o)}else if(c.length<3)S.regSel=c.concat([o]);render()}
 const chip=(label,isOn,f)=>`<button type="button" class="chip${isOn?' on':''}" ${click(f)}>${esc(label)}</button>`;
 const opts=(list,sel)=>list.map(m=>`<option${m===sel?' selected':''}>${esc(m)}</option>`).join('');
-const TITLES={registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
+const TITLES={proveedores:'Proveedores',registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
 const backIcon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B1E22" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
 
 function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:48px 24px 36px;background:#1B1E22;color:#fff;min-height:100vh">
@@ -192,7 +200,12 @@ function vacante(){
   <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
   <h2 class="h" style="margin:0;font-size:24px">Vacante publicada</h2>
   <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Avisamos por WhatsApp a <strong style="color:#1B1E22">23 personas disponibles</strong> de ese oficio en tu municipio. Los que contesten "Jalo" te escriben directo.</p>
-  <button type="button" class="btn out" ${click(()=>go('buscar'))}>Ver gente</button></div>`;
+  <button type="button" class="btn out" ${click(()=>go('buscar'))}>Ver gente</button>
+  <div class="card" style="width:100%;text-align:left;display:flex;flex-direction:column;gap:6px;background:#FFFBF5;border-color:#F3C9A8">
+   <span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO FICTICIO</span>
+   <span style="font-size:15px;font-weight:700">¿Colado el sábado?</span>
+   <span style="font-size:14px;line-height:1.45">Concretos La Parota: premezclado con bomba para losas, en Tecomán y alrededores.</span>
+   <button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>go('proveedores'))}>Ver proveedores</button></div></div>`;
  return `<div class="body" style="gap:14px">
   <div style="display:flex;flex-direction:column;gap:6px"><label for="vo" class="lbl" style="letter-spacing:0">Oficio que necesitas</label><select id="vo" class="field">${opts(OFICIOS)}</select></div>
   <div class="grid2"><div style="display:flex;flex-direction:column;gap:6px"><label for="vc" class="lbl" style="letter-spacing:0">¿Cuántos?</label><input id="vc" class="field" type="number" value="2"></div>
@@ -207,13 +220,33 @@ function planes(){return `<div class="body" style="gap:10px">${PLANES.map(p=>`<d
  <span class="muted" style="font-size:13px">${p[2]}</span><span style="font-size:14px;line-height:1.45">${p[3]}</span></div>`).join('')}
  <span class="muted" style="font-size:12px;text-align:center">Pago con tarjeta, Mercado Pago u OXXO. Primer mes gratis para constructores.</span></div>`}
 
-const VIEWS={inicio,registro,listo,quien,buscar,perfil,vacante,planes};
+function proveedores(){
+ const list=PROV.filter(p=>S.giro==='Todos'||p.giro===S.giro).sort((a,b)=>b.destacado-a.destacado);
+ return `<div class="body" style="gap:12px">
+ <div style="background:#1B1E22;color:#fff;border-radius:14px;padding:14px;font-size:13px;line-height:1.45">Hay Jale en Colima, con el apoyo de <strong>Ferretera El Volcán</strong>. <span style="color:#B8B8B2">(Patrocinador de municipio, ejemplo ficticio)</span></div>
+ <div class="chips row">${GIROS.map(g=>chip(g,S.giro===g,()=>set({giro:g}))).join('')}</div>
+ <span class="muted" style="font-size:12px">Negocios inventados para mostrar cómo se vería. No son proveedores reales.</span>
+ ${list.map(p=>`<div class="card" style="display:flex;flex-direction:column;gap:8px;${p.destacado?'border:2px solid #C2410C':''}">
+  <div style="display:flex;gap:12px;align-items:center">
+   <span class="av" style="width:46px;height:46px;font-size:15px;border-radius:12px;background:${p.destacado?'#C2410C':'#1B1E22'}">${p.ini}</span>
+   <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-weight:700;font-size:15px">${esc(p.nombre)}</span>${p.destacado?'<span style="font-size:11px;font-weight:700;color:#9A3412;background:#FDEBDD;border-radius:6px;padding:2px 6px">DESTACADO</span>':''}</div>
+    <span class="muted" style="font-size:13px">${p.giro} · ${p.muni}</span></div></div>
+  ${p.promo?`<div style="background:#E8F5EC;color:#14532D;border-radius:10px;padding:10px;font-size:13px;font-weight:600;line-height:1.4">${esc(p.promo)}</div>`:''}
+  <span style="font-size:13px">${esc(p.extra)}</span>
+  <span class="muted" style="font-size:12px">${esc(p.dir)} · ${esc(p.horario)}</span>
+  <button type="button" class="btn green" style="height:46px;font-size:15px" ${click(()=>set({provToast:p.id}))}>Pedir por WhatsApp</button>
+  ${S.provToast===p.id?'<p style="margin:0;padding:10px;background:#1B1E22;color:#fff;border-radius:10px;font-size:13px">En la app real abre WhatsApp con el negocio: "Hola, los vi en Hay Jale…"</p>':''}
+ </div>`).join('')}
+ <div class="card" style="text-align:center;display:flex;flex-direction:column;gap:6px"><span style="font-weight:700">¿Tienes un negocio del ramo?</span><span class="muted" style="font-size:13px">Aparece gratis en el directorio. Destacado desde $499 al mes por municipio.</span></div>
+ </div>`}
+const VIEWS={proveedores,inicio,registro,listo,quien,buscar,perfil,vacante,planes};
 function render(){
  for(const k in A)delete A[k];aid=0;
  const sc=S.screen;let h='';
  if(sc!=='inicio')h+=`<div class="demo">Versión de prueba: datos de ejemplo</div><div class="top"><button type="button" class="back" aria-label="Regresar" ${click(back)}>${backIcon}</button><span class="h" style="font-size:19px">${TITLES[sc]}</span></div>`;
  h+=VIEWS[sc]();
- if(['buscar','perfil','vacante','planes'].includes(sc))h+=`<nav class="nav">${[['buscar','Buscar'],['vacante','Vacante'],['planes','Planes']].map(d=>`<button type="button" class="${sc===d[0]||(d[0]==='buscar'&&sc==='perfil')?'on':''}" ${click(()=>go(d[0]))}>${d[1]}</button>`).join('')}</nav>`;
+ if(['buscar','perfil','vacante','planes','proveedores'].includes(sc))h+=`<nav class="nav">${[['buscar','Buscar'],['vacante','Vacante'],['proveedores','Proveedores'],['planes','Planes']].map(d=>`<button type="button" class="${sc===d[0]||(d[0]==='buscar'&&sc==='perfil')?'on':''}" ${click(()=>go(d[0]))}>${d[1]}</button>`).join('')}</nav>`;
  const app=document.getElementById('app');
  const focused=document.activeElement&&document.activeElement.id;
  app.innerHTML=h;
