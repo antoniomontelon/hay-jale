@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B1E22">
+<meta name="description" content="Hay Jale: oficios y profesionistas de la construcción en Colima, con INE verificada. Versión de prueba.">
+<title>Hay Jale</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#F5F4F0}
+body{font-family:Inter,system-ui,sans-serif;color:#1B1E22;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit;font-size:16px}
+#app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;background:#F5F4F0}
+.h{font-family:Archivo,sans-serif;font-weight:800}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #E2E0DA}
+.back{width:44px;height:44px;border:0;background:transparent;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.body{flex:1;padding:18px 16px 28px;display:flex;flex-direction:column;gap:16px}
+.lbl{font-size:13px;font-weight:700;color:#5B6168;letter-spacing:.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+.chip{flex-shrink:0;min-height:40px;padding:0 14px;border-radius:20px;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid #CFCCC4;background:#fff;color:#1B1E22}
+.chip.on{background:#1B1E22;border-color:#1B1E22;color:#fff}
+.btn{height:56px;border:0;border-radius:14px;background:#C2410C;color:#fff;font-size:17px;font-weight:700;width:100%}
+.btn.out{background:transparent;border:2px solid #1B1E22;color:#1B1E22}
+.btn.green{background:#15803D;display:flex;align-items:center;justify-content:center;gap:10px}
+.tog{min-height:44px;border-radius:10px;font-size:14px;font-weight:600;text-align:left;padding:0 14px;border:1px solid #CFCCC4;background:#fff;color:#1B1E22;width:100%}
+.tog.on{border-color:#15803D;background:#E8F5EC;color:#14532D}
+.card{background:#fff;border:1px solid #E2E0DA;border-radius:14px;padding:14px}
+.field{height:48px;border:1px solid #CFCCC4;border-radius:10px;padding:0 12px;background:#fff;width:100%}
+.muted{color:#5B6168}
+.ok{color:#15803D;font-weight:700}
+.star{color:#B45309;letter-spacing:1px}
+.av{border-radius:50%;background:#1B1E22;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.wk{text-align:left;width:100%;display:flex;gap:12px;align-items:flex-start;color:#1B1E22}
+.nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-top:1px solid #E2E0DA;padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
+.nav button{min-height:48px;border:0;border-radius:10px;font-size:14px;font-weight:700;background:transparent;color:#5B6168}
+.nav button.on{background:#FDEBDD;color:#9A3412}
+.demo{background:#FEF3C7;color:#78350F;font-size:12px;text-align:center;padding:6px 10px}
+.rate{width:44px;height:44px;border:0;background:transparent;font-size:30px;line-height:1;padding:0;color:#CFCCC4}
+.rate.on{color:#B45309}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ph{aspect-ratio:1/1;border-radius:10px;background:#D9D5CC;display:flex;align-items:center;justify-content:center;font-size:12px;color:#4A4F55}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const MUNIS=['Armería','Colima','Comala','Coquimatlán','Cuauhtémoc','Ixtlahuacán','Manzanillo','Minatitlán','Tecomán','Villa de Álvarez'];
+const GRUPOS=[
+ ['OBRA NEGRA',['Albañil oficial','Chalán','Maestro de obra','Fierrero','Carpintero de cimbra','Excavación y demolición']],
+ ['INSTALACIONES',['Electricista','Fontanero','Instalador de gas','Aire acondicionado','Alberquero','Impermeabilizador']],
+ ['ACABADOS',['Yesero','Pintor','Azulejero y pisos','Tablaroca','Herrero','Aluminero y cancelería','Carpintero de muebles','Vidriero']],
+ ['ESPECIALIDADES Y MAQUINARIA',['Soldador','Operador de retroexcavadora','Operador de revolvedora','Jardinero y paisajista','Velador','Almacenista']],
+ ['PROFESIONISTAS Y TÉCNICOS',['Arquitecto','Ingeniero civil','Residente de obra','Supervisor de obra','Sobrestante','Proyectista y dibujante CAD','Topógrafo','Calculista estructural','Seguridad e higiene','Presupuestos y costos']]
+];
+const OFICIOS=GRUPOS.flatMap(g=>g[1]);
+const TOP=['Albañil oficial','Chalán','Maestro de obra','Electricista','Fontanero','Carpintero de cimbra'];
+const W=[
+ {id:1,ini:'JC',nombre:'Juan Carlos Mendoza',oficio:'Albañil oficial',muni:'Villa de Álvarez',precio:'$550 / día',rating:4.8,obras:23,disp:true,dispTxt:'Disponible desde el lunes',herr:'Trae herramienta propia',tool:'completa'},
+ {id:2,ini:'RT',nombre:'Ramiro Torres',oficio:'Maestro de obra',muni:'Colima',precio:'$900 / día',rating:4.9,obras:41,disp:false,dispTxt:'Libre en 2 semanas',herr:'Trae cuadrilla de 5 personas',tool:'completa'},
+ {id:3,ini:'LA',nombre:'Luis Alberto Gómez',oficio:'Electricista',muni:'Manzanillo',precio:'A tratar',rating:4.6,obras:15,disp:true,dispTxt:'Disponible hoy',herr:'Trae herramienta propia',tool:'completa'},
+ {id:4,ini:'MR',nombre:'Miguel Ángel Ruiz',oficio:'Chalán',muni:'Tecomán',precio:'$350 / día',rating:4.7,obras:9,disp:true,dispTxt:'Disponible hoy',herr:'Sin herramienta',tool:'no'},
+ {id:5,ini:'JM',nombre:'José Manuel Cárdenas',oficio:'Fontanero',muni:'Colima',precio:'$650 / día',rating:4.5,obras:18,disp:true,dispTxt:'Disponible desde el miércoles',herr:'Trae herramienta propia',tool:'completa'},
+ {id:6,ini:'EV',nombre:'Ernesto Valencia',oficio:'Albañil oficial',muni:'Armería',precio:'$500 / día',rating:4.4,obras:12,disp:false,dispTxt:'Libre en 1 semana',herr:'Trae herramienta básica',tool:'basica'},
+ {id:8,ini:'DR',nombre:'Arq. Daniela Ríos',oficio:'Residente de obra',muni:'Colima',precio:'$17,000 / mes',rating:4.9,obras:11,disp:true,dispTxt:'Disponible desde enero',herr:'Cédula profesional y licencia de manejo',tool:null},
+ {id:9,ini:'OL',nombre:'Ing. Óscar Larios',oficio:'Ingeniero civil',muni:'Manzanillo',precio:'A tratar',rating:4.7,obras:20,disp:true,dispTxt:'Disponible hoy',herr:'Cédula profesional, maneja OPUS y AutoCAD',tool:null},
+ {id:7,ini:'PS',nombre:'Pedro Sánchez',oficio:'Chalán',muni:'Villa de Álvarez',precio:'A tratar',rating:4.3,obras:6,disp:true,dispTxt:'Disponible hoy',herr:'Trae herramienta básica',tool:'basica'}
+];
+const TOOLTAG={completa:'Herramienta completa',basica:'Herramienta básica',no:'Sin herramienta'};
+const TIPOS=['Constructora','Contratista','Desarrolladora de vivienda','Despacho de arquitectura o ingeniería','Maestro de obra','Particular (mi casa o local)'];
+const PLANES=[
+ ['Contratista','$299 / mes','Contratistas y constructores chicos','Contactos ilimitados, 3 vacantes activas, ver calificaciones y disponibilidad.',true],
+ ['Constructora','$799 / mes','Empresas constructoras','Vacantes ilimitadas, varios usuarios, vacante urgente destacada, historial de personal.'],
+ ['Trabajador Verificado','$49 / mes','Oficios y profesionistas','INE verificada, perfil con precio y fotos, avisos de vacantes por WhatsApp.'],
+ ['Cuadrilla','$129 / mes','Maestros de obra con equipo','Perfil de equipo para hasta 8 personas.']
+];
+const S={screen:'inicio',hist:[],oficio:'Todos',muni:'Todos',soloDisp:false,soloTool:false,selId:1,regSel:['Albañil oficial'],showAll:false,q:'',regTool:'completa',aTratar:false,publicada:false,toast:false,jalo:false,tipo:'Constructora',rate:0};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const stars=r=>{const n=Math.round(r);return '★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n)};
+const A={};let aid=0;const on=f=>{const k='a'+(aid++);A[k]=f;return k};
+const click=f=>`data-a="${on(f)}"`;
+function go(sc){S.hist.push(S.screen);S.screen=sc;S.toast=false;if(sc==='vacante')S.publicada=false;render();window.scrollTo(0,0)}
+function back(){S.screen=S.hist.pop()||'inicio';S.toast=false;render();window.scrollTo(0,0)}
+function set(o){Object.assign(S,o);render()}
+function pickReg(o){const c=S.regSel;if(c.includes(o)){if(c.length>1)S.regSel=c.filter(x=>x!==o)}else if(c.length<3)S.regSel=c.concat([o]);render()}
+const chip=(label,isOn,f)=>`<button type="button" class="chip${isOn?' on':''}" ${click(f)}>${esc(label)}</button>`;
+const opts=(list,sel)=>list.map(m=>`<option${m===sel?' selected':''}>${esc(m)}</option>`).join('');
+const TITLES={registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
+const backIcon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B1E22" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+
+function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:48px 24px 36px;background:#1B1E22;color:#fff;min-height:100vh">
+ <div style="display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;align-items:center;gap:10px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FB923C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20"/><path d="M5 20V10l7-5 7 5v10"/><path d="M9 20v-6h6v6"/></svg><span class="h" style="font-size:24px">Hay Jale</span></div>
+  <h1 class="h" style="margin:36px 0 0;font-size:38px;line-height:1.08;letter-spacing:-1px">¿Buscas jale u ocupas gente?</h1>
+  <p style="margin:0;font-size:16px;line-height:1.5;color:#D4D4D0">Oficios y profesionistas de la construcción, con INE verificada. El trato, directo por WhatsApp.</p>
+ </div>
+ <div style="display:flex;flex-direction:column;gap:12px">
+  <button type="button" class="btn" style="height:60px" ${click(()=>go('registro'))}>Busco jale</button>
+  <button type="button" class="btn out" style="height:60px;border-color:#fff;color:#fff" ${click(()=>go('quien'))}>Ocupo gente</button>
+  <p style="margin:6px 0 0;font-size:12px;color:#B8B8B2;text-align:center">Versión de prueba. Los perfiles que verás son de ejemplo.</p>
+ </div></div>`}
+
+function registro(){
+ const q=norm(S.q);
+ const grupos=GRUPOS.map(g=>[g[0],g[1].filter(o=>!q||norm(o).includes(q))]).filter(g=>g[1].length);
+ return `<div class="body">
+ <div style="display:flex;flex-direction:column;gap:10px"><span class="lbl">1. VERIFICA TU IDENTIDAD</span>
+  <div class="grid2"><div class="card"><div style="font-weight:600">Foto de INE</div><div class="ok" style="font-size:12px;margin-top:4px">Lista (ejemplo)</div></div><div class="card"><div style="font-weight:600">Selfie</div><div class="ok" style="font-size:12px;margin-top:4px">Lista (ejemplo)</div></div></div>
+  <span class="muted" style="font-size:12px;line-height:1.4">Tu INE no se muestra a nadie. Solo aparece la palomita de "Identidad verificada".</span></div>
+ <div style="display:flex;flex-direction:column;gap:10px"><span class="lbl">2. ¿A QUÉ TE DEDICAS? (HASTA 3)</span>
+  <span style="font-size:13px">Elegiste: <strong>${esc(S.regSel.join(', '))}</strong></span>
+  ${!S.showAll?`<div class="chips">${TOP.map(o=>chip(o,S.regSel.includes(o),()=>pickReg(o))).join('')}</div>
+  <button type="button" class="tog" style="border:1px dashed #C2410C;color:#9A3412;text-align:center;font-weight:700" ${click(()=>set({showAll:true}))}>Ver todos los oficios (${OFICIOS.length})</button>`
+  :`<div class="card" style="display:flex;flex-direction:column;gap:12px">
+   <label for="q" class="muted" style="font-size:13px;font-weight:600">Busca tu oficio</label>
+   <input id="q" class="field" type="search" placeholder="Ej. aluminero, residente, arquitecto" value="${esc(S.q)}">
+   ${grupos.map(g=>`<div style="display:flex;flex-direction:column;gap:8px"><span class="lbl" style="font-size:12px">${g[0]}</span><div class="chips">${g[1].map(o=>chip(o,S.regSel.includes(o),()=>pickReg(o))).join('')}</div></div>`).join('')}
+   ${grupos.length?'':'<span class="muted" style="font-size:13px">No está en la lista. En la app real lo escribes como "Otro oficio".</span>'}
+   <button type="button" class="btn" style="height:44px;background:#1B1E22;font-size:15px" ${click(()=>set({showAll:false,q:''}))}>Listo</button></div>`}
+ </div>
+ <div style="display:flex;flex-direction:column;gap:8px"><label for="rm" class="lbl">3. ¿EN QUÉ MUNICIPIO TRABAJAS?</label><select id="rm" class="field">${opts(MUNIS,'Colima')}</select></div>
+ <div style="display:flex;flex-direction:column;gap:8px"><span class="lbl">4. ¿TRAES HERRAMIENTA?</span><div class="chips">${[['completa','Sí, completa'],['basica','Solo básica'],['no','No tengo']].map(t=>chip(t[1],S.regTool===t[0],()=>set({regTool:t[0]}))).join('')}</div></div>
+ <div style="display:flex;flex-direction:column;gap:8px"><span class="lbl">5. ¿CUÁNTO COBRAS? (OPCIONAL)</span>
+  ${S.aTratar?'':`<div style="display:flex;align-items:center;gap:8px"><label for="rp" style="font-weight:600">$</label><input id="rp" class="field" type="number" inputmode="numeric" placeholder="550" style="flex:1"><span class="muted">por día</span></div>`}
+  <button type="button" class="tog${S.aTratar?' on':''}" ${click(()=>set({aTratar:!S.aTratar}))}>${S.aTratar?'✓ ':''}Prefiero poner "a tratar"</button></div>
+ <button type="button" class="btn" ${click(()=>go('listo'))}>Crear mi perfil</button></div>`}
+
+function listo(){return `<div class="body" style="align-items:center;text-align:center">
+ <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+ <h2 class="h" style="margin:0;font-size:28px">¡Ya estás inscrito!</h2>
+ <p class="muted" style="margin:0;font-size:16px;line-height:1.5">Tu perfil de <strong style="color:#1B1E22">${esc(S.regSel.join(', '))}</strong> ya aparece en las búsquedas. Te avisamos por WhatsApp cuando haya jale en tu zona.</p>
+ <div class="card" style="width:100%;text-align:left;border:2px solid #C2410C;display:flex;flex-direction:column;gap:10px">
+  <span class="lbl" style="font-size:12px;color:#9A3412">ASÍ TE LLEGAN LAS VACANTES</span>
+  <span style="font-size:15px;line-height:1.45"><strong>Hay jale en Villa de Álvarez:</strong> ocupan 2 oficiales, $500 diarios, 3 semanas.</span>
+  ${S.jalo?'<span class="ok" style="font-size:14px">✓ Le avisamos al constructor. Te escribe por WhatsApp.</span>':`<button type="button" class="btn" style="height:48px;font-weight:800" ${click(()=>set({jalo:true}))}>Jalo</button>`}
+ </div>
+ <div style="width:100%;background:#FDEBDD;border-radius:14px;padding:16px;text-align:left;font-size:14px;line-height:1.5;color:#7C2D12">Lanzamiento: gratis los primeros meses. Después, plan Trabajador Verificado por $49 al mes, con pago en OXXO.</div>
+ <button type="button" class="btn out" ${click(()=>{S.hist=[];set({screen:'inicio',jalo:false})})}>Volver al inicio</button></div>`}
+
+function quien(){return `<div class="body" style="gap:10px"><p class="muted" style="margin:0 0 4px;font-size:15px;line-height:1.45">Así sabemos qué mostrarte y los trabajadores saben con quién van a jalar.</p>
+ ${TIPOS.map(t=>`<button type="button" class="tog" style="min-height:56px;font-size:16px" ${click(()=>{S.tipo=t;go('buscar')})}>${esc(t)}</button>`).join('')}</div>`}
+
+function buscar(){
+ const list=W.filter(w=>(S.oficio==='Todos'||w.oficio===S.oficio)&&(S.muni==='Todos'||w.muni===S.muni)&&(!S.soloDisp||w.disp)&&(!S.soloTool||w.tool==='completa'));
+ return `<div class="body" style="gap:12px">
+ <div class="chips row">${['Todos'].concat(TOP.slice(0,5),['Residente de obra','Ingeniero civil']).map(o=>chip(o,S.oficio===o,()=>set({oficio:o}))).join('')}</div>
+ <div style="display:flex;gap:8px;align-items:center"><label for="fo" class="muted" style="font-size:13px;font-weight:600;width:72px">Oficio</label><select id="fo" class="field" style="flex:1;height:44px">${opts(['Todos los oficios'].concat(OFICIOS),S.oficio==='Todos'?'Todos los oficios':S.oficio)}</select></div>
+ <div style="display:flex;gap:8px;align-items:center"><label for="fm" class="muted" style="font-size:13px;font-weight:600;width:72px">Municipio</label><select id="fm" class="field" style="flex:1;height:44px">${opts(['Todos'].concat(MUNIS),S.muni)}</select></div>
+ <button type="button" class="tog${S.soloDisp?' on':''}" ${click(()=>set({soloDisp:!S.soloDisp}))}>${S.soloDisp?'✓ ':''}Solo disponibles esta semana</button>
+ <button type="button" class="tog${S.soloTool?' on':''}" ${click(()=>set({soloTool:!S.soloTool}))}>${S.soloTool?'✓ ':''}Solo con herramienta completa</button>
+ <span class="muted" style="font-size:13px">${list.length} ${list.length===1?'persona encontrada':'personas encontradas'} (ejemplo)</span>
+ ${list.map(w=>`<button type="button" class="card wk" ${click(()=>{S.selId=w.id;S.rate=0;go('perfil')})}>
+  <span class="av" style="width:46px;height:46px;font-size:15px">${w.ini}</span>
+  <span style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
+   <span style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:700;font-size:15px">${esc(w.nombre)}</span><span style="font-weight:700;font-size:15px;color:#C2410C;white-space:nowrap">${w.precio}</span></span>
+   <span class="muted" style="font-size:13px">${esc(w.oficio)} · ${esc(w.muni)}</span>
+   <span style="display:flex;gap:10px;font-size:12px;font-weight:600;flex-wrap:wrap"><span class="ok" style="font-weight:600">✓ INE verificada</span><span><span class="star" aria-hidden="true">${stars(w.rating)}</span> ${w.rating} (${w.obras} obras)</span></span>
+   ${w.tool?`<span style="font-size:12px;font-weight:600">${TOOLTAG[w.tool]}</span>`:''}
+   <span style="font-size:12px;font-weight:700;color:${w.disp?'#15803D':'#5B6168'}">${w.dispTxt}</span>
+  </span></button>`).join('')}
+ ${list.length?'':'<p class="muted" style="text-align:center;font-size:14px">Nadie con ese filtro todavía. Publica una vacante y avisamos a todos.</p>'}
+ </div>`}
+
+function perfil(){const w=W.find(x=>x.id===S.selId)||W[0];return `<div class="body" style="gap:14px">
+ <div style="display:flex;gap:14px;align-items:center"><span class="av" style="width:64px;height:64px;font-size:20px">${w.ini}</span>
+  <div style="display:flex;flex-direction:column;gap:4px"><span class="h" style="font-size:21px">${esc(w.nombre)}</span><span class="muted" style="font-size:14px">${esc(w.oficio)} · ${esc(w.muni)}</span><span class="ok" style="font-size:13px">✓ Identidad verificada con INE</span></div></div>
+ <div class="grid3">
+  <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Cobra</div><div style="font-weight:700;font-size:14px">${w.precio}</div></div>
+  <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Calificación</div><div style="font-weight:700;font-size:14px">${w.rating} <span class="star">★</span></div></div>
+  <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Obras</div><div style="font-weight:700;font-size:14px">${w.obras}</div></div></div>
+ <div class="card" style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:${w.disp?'#15803D':'#5B6168'}">${w.dispTxt}</span><span style="font-size:14px">${esc(w.herr)}</span></div>
+ <div class="grid3"><div class="ph">Foto obra</div><div class="ph" style="background:#CFCAC0">Foto obra</div><div class="ph">Foto obra</div></div>
+ <div class="card"><div style="font-size:13px;font-weight:700"><span class="star">★★★★★</span> Constructora del Valle</div><div class="muted" style="font-size:14px;line-height:1.45;margin-top:6px">"Llegó puntual las 3 semanas y dejó la losa bien nivelada."</div></div>
+ <button type="button" class="btn green" ${click(()=>set({toast:true}))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.4A9 9 0 1 1 21 12z"/></svg>Contactar por WhatsApp</button>
+ ${S.toast?'<p style="margin:0;padding:12px;background:#1B1E22;color:#fff;border-radius:10px;font-size:13px;line-height:1.4">En la app real este botón abre WhatsApp con un mensaje listo: "Hola, te vi en Hay Jale…"</p>':''}
+ <div class="card" style="display:flex;flex-direction:column;gap:10px"><span style="font-size:15px;font-weight:700">¿Ya jaló contigo? Califícalo</span>
+  <div style="display:flex;gap:4px">${[1,2,3,4,5].map(n=>`<button type="button" class="rate${n<=S.rate?' on':''}" aria-label="${n} estrellas" ${click(()=>set({rate:n}))}>★</button>`).join('')}</div>
+  <span class="muted" style="font-size:13px">${S.rate?`Gracias. Le pusiste ${S.rate} ${S.rate===1?'estrella':'estrellas'}. Solo califica quien de verdad lo contrató.`:'Toca las estrellas. El trabajador también te califica a ti: si pagas a tiempo, si cumples lo acordado.'}</span></div>
+ </div>`}
+
+function vacante(){
+ if(S.publicada)return `<div class="body" style="align-items:center;text-align:center;padding-top:40px">
+  <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+  <h2 class="h" style="margin:0;font-size:24px">Vacante publicada</h2>
+  <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Avisamos por WhatsApp a <strong style="color:#1B1E22">23 personas disponibles</strong> de ese oficio en tu municipio. Los que contesten "Jalo" te escriben directo.</p>
+  <button type="button" class="btn out" ${click(()=>go('buscar'))}>Ver gente</button></div>`;
+ return `<div class="body" style="gap:14px">
+  <div style="display:flex;flex-direction:column;gap:6px"><label for="vo" class="lbl" style="letter-spacing:0">Oficio que necesitas</label><select id="vo" class="field">${opts(OFICIOS)}</select></div>
+  <div class="grid2"><div style="display:flex;flex-direction:column;gap:6px"><label for="vc" class="lbl" style="letter-spacing:0">¿Cuántos?</label><input id="vc" class="field" type="number" value="2"></div>
+  <div style="display:flex;flex-direction:column;gap:6px"><label for="vp" class="lbl" style="letter-spacing:0">Pago por día</label><input id="vp" class="field" type="text" value="$500"></div></div>
+  <div style="display:flex;flex-direction:column;gap:6px"><label for="vm" class="lbl" style="letter-spacing:0">Municipio de la obra</label><select id="vm" class="field">${opts(MUNIS,'Villa de Álvarez')}</select></div>
+  <div style="display:flex;flex-direction:column;gap:6px"><label for="vd" class="lbl" style="letter-spacing:0">Duración y detalles</label><input id="vd" class="field" type="text" value="3 semanas, colado de losa, entrada 8 am"></div>
+  <button type="button" class="btn" ${click(()=>set({publicada:true}))}>Publicar vacante</button>
+  <span class="muted" style="font-size:12px;line-height:1.4">¿La necesitas ya? Vacante urgente por $99: avisamos al momento a todos los disponibles de tu zona.</span></div>`}
+
+function planes(){return `<div class="body" style="gap:10px">${PLANES.map(p=>`<div class="card" style="display:flex;flex-direction:column;gap:6px;${p[4]?'border:2px solid #C2410C':''}">
+ <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="h" style="font-size:18px">${p[0]}</span><span style="font-weight:700;font-size:17px;color:#C2410C;white-space:nowrap">${p[1]}</span></div>
+ <span class="muted" style="font-size:13px">${p[2]}</span><span style="font-size:14px;line-height:1.45">${p[3]}</span></div>`).join('')}
+ <span class="muted" style="font-size:12px;text-align:center">Pago con tarjeta, Mercado Pago u OXXO. Primer mes gratis para constructores.</span></div>`}
+
+const VIEWS={inicio,registro,listo,quien,buscar,perfil,vacante,planes};
+function render(){
+ for(const k in A)delete A[k];aid=0;
+ const sc=S.screen;let h='';
+ if(sc!=='inicio')h+=`<div class="demo">Versión de prueba: datos de ejemplo</div><div class="top"><button type="button" class="back" aria-label="Regresar" ${click(back)}>${backIcon}</button><span class="h" style="font-size:19px">${TITLES[sc]}</span></div>`;
+ h+=VIEWS[sc]();
+ if(['buscar','perfil','vacante','planes'].includes(sc))h+=`<nav class="nav">${[['buscar','Buscar'],['vacante','Vacante'],['planes','Planes']].map(d=>`<button type="button" class="${sc===d[0]||(d[0]==='buscar'&&sc==='perfil')?'on':''}" ${click(()=>go(d[0]))}>${d[1]}</button>`).join('')}</nav>`;
+ const app=document.getElementById('app');
+ const focused=document.activeElement&&document.activeElement.id;
+ app.innerHTML=h;
+ if(focused==='q'){const q=document.getElementById('q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a]()});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;render()}});
+document.addEventListener('change',e=>{
+ if(e.target.id==='fo')set({oficio:e.target.value==='Todos los oficios'?'Todos':e.target.value});
+ if(e.target.id==='fm')set({muni:e.target.value});
+});
+render();
+</script>
+</body>
+</html>
