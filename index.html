@@ -80,9 +80,10 @@ const PROV=[
  {id:2,nombre:'Rentas El Nevado',giro:'Renta de maquinaria',muni:'Villa de Álvarez',dir:'Carretera Ejemplo km 4',horario:'Lun a sáb, 8 am a 6 pm',destacado:true,promo:'Revolvedora 1 saco: $450 el día, andamio $35 el día por cuerpo',extra:'Retroexcavadora con operador por hora',ini:'RN'},
  {id:3,nombre:'Concretos La Parota',giro:'Concreteras',muni:'Tecomán',dir:'Parque Industrial Ejemplo',horario:'Lun a sáb, 6 am a 5 pm',destacado:false,promo:'Premezclado con bomba para losas',extra:'Pedido mínimo 3 m³',ini:'CP'},
  {id:4,nombre:'Materiales Los Volcanes',giro:'Materiales',muni:'Manzanillo',dir:'Calle Ejemplo 45, Santiago',horario:'Lun a vie, 8 am a 6 pm',destacado:false,promo:'Block, arena y grava con flete incluido',extra:'Crédito a constructores registrados',ini:'MV'},
+ {id:6,nombre:'Fletes Comala',giro:'Fletes',muni:'Comala',dir:'Calle Ejemplo 12',horario:'Lun a sáb, 7 am a 6 pm',destacado:false,promo:'Volteo de 7 m³ para arena, grava y escombro',extra:'Servicio a todo el estado',ini:'FC'},
  {id:5,nombre:'Ferre-Tlaco Armería',giro:'Ferreterías',muni:'Armería',dir:'Av. Ejemplo 8',horario:'Todos los días, 8 am a 8 pm',destacado:false,promo:'',extra:'Herramienta eléctrica y plomería',ini:'FT'}
 ];
-const GIROS=['Todos','Ferreterías','Renta de maquinaria','Concreteras','Materiales'];
+const GIROS=['Todos','Ferreterías','Concreteras','Renta de maquinaria','Materiales','Fletes'];
 const TIPOS=['Constructora','Contratista','Desarrolladora de vivienda','Despacho de arquitectura o ingeniería','Maestro de obra','Particular (mi casa o local)'];
 const PLANES=[
  ['Contratista','$299 / mes','Contratistas y constructores chicos','Contactos ilimitados, 3 vacantes activas, ver calificaciones y disponibilidad.',true],
@@ -102,7 +103,7 @@ function set(o){Object.assign(S,o);render()}
 function pickReg(o){const c=S.regSel;if(c.includes(o)){if(c.length>1)S.regSel=c.filter(x=>x!==o)}else if(c.length<3)S.regSel=c.concat([o]);render()}
 const chip=(label,isOn,f)=>`<button type="button" class="chip${isOn?' on':''}" ${click(f)}>${esc(label)}</button>`;
 const opts=(list,sel)=>list.map(m=>`<option${m===sel?' selected':''}>${esc(m)}</option>`).join('');
-const TITLES={anuncios:'Anúnciate',proveedores:'Proveedores',registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
+const TITLES={anuncios:'Anúnciate',proveedores:'Directorio',registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
 const backIcon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B1E22" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
 
 function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:36px 20px 28px;background:#1B1E22;color:#fff;min-height:100vh">
@@ -125,7 +126,9 @@ function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;
  <div style="display:flex;flex-direction:column;gap:12px">
   <button type="button" class="btn" style="height:60px" ${click(()=>go('registro'))}>Busco jale</button>
   <button type="button" class="btn out" style="height:60px;border-color:#fff;color:#fff" ${click(()=>go('quien'))}>Ocupo gente</button>
-  <button type="button" ${click(()=>go('anuncios'))} style="border:0;background:transparent;color:#FDBA74;font-size:14px;font-weight:700;min-height:40px">¿Tienes un negocio? Anúnciate aquí</button>
+  <button type="button" ${click(()=>go('proveedores'))} style="min-height:52px;border:1px solid #3A3F45;background:#25292E;border-radius:14px;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px">
+   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FDBA74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/><path d="M9 21v-5h6v5"/><path d="M9 11h6"/></svg>
+   Directorio: ferreterías, concreteras y más</button>
   <p style="margin:0;font-size:12px;color:#B8B8B2;text-align:center">Versión de prueba. Perfiles y negocios son de ejemplo.</p>
  </div></div>`}
 
