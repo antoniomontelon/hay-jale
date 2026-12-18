@@ -214,25 +214,38 @@ function listo(){return `<div class="body" style="align-items:center;text-align:
 function quien(){return `<div class="body" style="gap:10px"><p class="muted" style="margin:0 0 4px;font-size:15px;line-height:1.45">Así sabemos qué mostrarte y los trabajadores saben con quién van a jalar.</p>
  ${TIPOS.map(t=>`<button type="button" class="tog" style="min-height:56px;font-size:16px" ${click(()=>{S.tipo=t;go('buscar')})}>${esc(t)}</button>`).join('')}</div>`}
 
-function buscar(){
- const list=W.filter(w=>(S.oficio==='Todos'||w.oficio===S.oficio)&&(S.muni==='Todos'||w.muni===S.muni)&&(!S.soloDisp||w.disp)&&(!S.soloTool||w.tool==='completa'));
- return `<div class="body" style="gap:12px">
- <div class="chips row">${['Todos'].concat(TOP.slice(0,5),['Residente de obra','Ingeniero civil']).map(o=>chip(o,S.oficio===o,()=>set({oficio:o}))).join('')}</div>
- <div style="display:flex;gap:8px;align-items:center"><label for="fo" class="muted" style="font-size:13px;font-weight:600;width:72px">Oficio</label><select id="fo" class="field" style="flex:1;height:44px">${opts(['Todos los oficios'].concat(OFICIOS),S.oficio==='Todos'?'Todos los oficios':S.oficio)}</select></div>
- <div style="display:flex;gap:8px;align-items:center"><label for="fm" class="muted" style="font-size:13px;font-weight:600;width:72px">Municipio</label><select id="fm" class="field" style="flex:1;height:44px">${opts(['Todos'].concat(MUNIS),S.muni)}</select></div>
- <button type="button" class="tog${S.soloDisp?' on':''}" ${click(()=>set({soloDisp:!S.soloDisp}))}>${S.soloDisp?'✓ ':''}Solo disponibles esta semana</button>
- <button type="button" class="tog${S.soloTool?' on':''}" ${click(()=>set({soloTool:!S.soloTool}))}>${S.soloTool?'✓ ':''}Solo con herramienta completa</button>
- <div class="card" style="display:flex;gap:12px;align-items:center;background:#F0FDF4;border-color:#BBF7D0"><span style="width:12px;height:12px;border-radius:50%;background:#15803D;flex-shrink:0"></span><span style="font-size:14px;line-height:1.45"><strong>${list.length} ${list.length===1?'persona con INE verificada':'personas con INE verificada'}</strong> con ese filtro, ${list.filter(w=>w.disp).length} disponibles ya. ${S.pago?'Toca a quien quieras para escribirle.':'Puedes ver sus perfiles gratis; el contacto se desbloquea con tu plan.'}</span></div>
- ${list.map((w,i)=>`<button type="button" class="card wk" ${click(()=>{S.selId=w.id;S.rate=0;go('perfil')})}>
+const MCOORD={'Armería':[18.936,-103.962],'Colima':[19.243,-103.725],'Comala':[19.320,-103.758],'Coquimatlán':[19.205,-103.808],'Cuauhtémoc':[19.329,-103.603],'Ixtlahuacán':[19.000,-103.736],'Manzanillo':[19.052,-104.316],'Minatitlán':[19.386,-104.056],'Tecomán':[18.909,-103.875],'Villa de Álvarez':[19.267,-103.737]};
+const distM=(a,b)=>a==='Todos'||!MCOORD[a]||!MCOORD[b]?0:Math.round(km(MCOORD[a],MCOORD[b]));
+function wCard(w,i,lejos){return `<button type="button" class="card wk" ${click(()=>{S.selId=w.id;S.rate=0;go('perfil')})}>
   <span class="av" style="width:46px;height:46px;font-size:15px">${w.ini}</span>
   <span style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
    <span style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:700;font-size:15px">${esc(mask(w.nombre))}</span><span style="font-weight:700;font-size:15px;color:#C2410C;white-space:nowrap">${w.precio}</span></span>
-   <span class="muted" style="font-size:13px">${esc(w.oficio)} · ${esc(w.muni)}</span>
+   <span class="muted" style="font-size:13px">${esc(w.oficio)} · ${esc(w.muni)}${lejos&&distM(S.muni,w.muni)?` · a ${distM(S.muni,w.muni)} km`:''}</span>
    <span style="display:flex;gap:10px;font-size:12px;font-weight:600;flex-wrap:wrap"><span class="ok" style="font-weight:600">✓ INE verificada</span><span><span class="star" aria-hidden="true">${stars(w.rating)}</span> ${w.rating} (${w.obras} obras)</span></span>
    ${w.tool?`<span style="font-size:12px;font-weight:600">${TOOLTAG[w.tool]}</span>`:''}
    <span style="font-size:12px;font-weight:700;color:${w.disp?'#15803D':'#57534E'}">${w.dispTxt}</span>
-  </span></button>${i===1?`<button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1C1917">Ferretera El Volcán</span><span style="font-size:13px;color:#1C1917">10% en cemento y varilla con tu INE verificada</span></span></div></button>`:''}`).join('')}
- ${list.length?'':'<p class="muted" style="text-align:center;font-size:14px">Nadie con ese filtro todavía. Publica una vacante y avisamos a todos.</p>'}
+  </span></button>${i===1?`<button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1C1917">Ferretera El Volcán</span><span style="font-size:13px;color:#1C1917">10% en cemento y varilla con tu INE verificada</span></span></div></button>`:''}`}
+function buscar(){
+ const okOf=w=>S.oficio==='Todos'||w.oficio===S.oficio;
+ const strict=W.filter(w=>okOf(w)&&(S.muni==='Todos'||w.muni===S.muni)&&(!S.soloDisp||w.disp)&&(!S.soloTool||w.tool==='completa'));
+ const byDist=(a,b)=>distM(S.muni,a.muni)-distM(S.muni,b.muni)||(b.disp-a.disp);
+ let extra=W.filter(w=>okOf(w)&&!strict.includes(w)).sort(byDist);
+ let otros=false;
+ if(!strict.length&&!extra.length){extra=W.slice().sort(byDist);otros=true}
+ const of=S.oficio==='Todos'?'gente de obra':S.oficio;const donde=S.muni==='Todos'?'Colima':S.muni;
+ const total=strict.length+(otros?0:extra.length);
+ const head=strict.length?`También pueden ir a tu obra: ${extra.length} de otros municipios`
+  :otros?`Todavía no hay nadie inscrito como ${esc(of)}. Publica tu vacante gratis y te avisamos en cuanto entre uno. Mientras, esta es gente de obra cerca:`
+  :`En ${esc(donde)} todavía no hay nadie ${S.oficio==='Todos'?'':'como '+esc(of)+' '}con ese filtro, pero estos sí pueden ir a tu obra:`;
+ return `<div class="body" style="gap:12px">
+ <div class="chips row">${['Todos'].concat(TOP.slice(0,5),['Residente de obra','Ingeniero civil']).map(o=>chip(o==='Todos'?'Todos los oficios':o,S.oficio===o,()=>set({oficio:o}))).join('')}</div>
+ <div style="display:flex;gap:8px;align-items:center"><label for="fo" class="muted" style="font-size:13px;font-weight:600;width:72px">Oficio</label><select id="fo" class="field" style="flex:1;height:44px">${opts(['Todos los oficios'].concat(OFICIOS),S.oficio==='Todos'?'Todos los oficios':S.oficio)}</select></div>
+ <div style="display:flex;gap:8px;align-items:center"><label for="fm" class="muted" style="font-size:13px;font-weight:600;width:72px">Municipio</label><select id="fm" class="field" style="flex:1;height:44px">${opts(['Todos los municipios'].concat(MUNIS),S.muni==='Todos'?'Todos los municipios':S.muni)}</select></div>
+ <button type="button" class="tog${S.soloDisp?' on':''}" ${click(()=>set({soloDisp:!S.soloDisp}))}>${S.soloDisp?'✓ ':''}Solo disponibles esta semana</button>
+ <button type="button" class="tog${S.soloTool?' on':''}" ${click(()=>set({soloTool:!S.soloTool}))}>${S.soloTool?'✓ ':''}Solo con herramienta completa</button>
+ <div class="card" style="display:flex;gap:12px;align-items:center;background:#F0FDF4;border-color:#BBF7D0"><span style="width:12px;height:12px;border-radius:50%;background:#15803D;flex-shrink:0"></span><span style="font-size:14px;line-height:1.45">${otros?`<strong>${W.length} personas de obra con INE verificada</strong> en el estado. ${S.pago?'':'Puedes ver sus perfiles gratis; el contacto se desbloquea con tu plan.'}`:`<strong>${total} ${total===1?'persona':'personas'} ${S.oficio==='Todos'?'de obra':'de '+esc(of)} con INE verificada</strong>${S.muni==='Todos'?' en todo Colima':' para tu obra en '+esc(donde)}, ${strict.concat(extra).filter(w=>w.disp).length} disponibles ya. ${S.pago?'Toca a quien quieras para escribirle.':'Puedes ver sus perfiles gratis; el contacto se desbloquea con tu plan.'}`}</span></div>
+ ${strict.map((w,i)=>wCard(w,i,false)).join('')}
+ ${extra.length?`<p style="margin:6px 0 0;font-size:15px;font-weight:700;line-height:1.4">${head}</p>${extra.map((w,i)=>wCard(w,strict.length?9:i,true)).join('')}`:''}
  </div>`}
 
 function perfil(){const w=W.find(x=>x.id===S.selId)||W[0];return `<div class="body" style="gap:14px">
@@ -345,12 +358,13 @@ function vacCard(v,big){const d=km(YO,v.ll).toFixed(1);const ya=S.vjalo.includes
    ${S.vwa===v.id?'<p style="margin:0;padding:10px;background:#1C1917;color:#fff;border-radius:10px;font-size:13px;line-height:1.4">En la app real abre WhatsApp con: "Hola, vi su vacante en Hay Jale y quiero jalar."</p>':''}`
    :(S.pw==='w'?paywall('w'):`<button type="button" class="btn" style="height:52px;font-weight:800;font-size:18px" ${click(()=>S.pago?set({vjalo:S.vjalo.concat([v.id])}):set({pw:'w'}))}>Jalo</button>`)):''}
  </div>`}
-function mapa(){const mio=S.regSel;const list=VAC.filter(v=>S.mapAll||mio.includes(v.of)).sort((a,b)=>km(YO,a.ll)-km(YO,b.ll));
+function mapList(){const f=VAC.filter(v=>S.mapAll||S.regSel.includes(v.of));return f.length?f:VAC}
+function mapa(){const mio=S.regSel;const list=mapList().slice().sort((a,b)=>km(YO,a.ll)-km(YO,b.ll));const sinMio=!S.mapAll&&!VAC.some(v=>mio.includes(v.of));
  const sel=list.find(v=>v.id===S.vsel);const nuevas=list.filter(v=>/min|hora/.test(v.hace)).length;
  return `<div style="position:relative"><div id="map" role="application" aria-label="Mapa de vacantes en Colima y Villa de Álvarez"></div>
   <div style="position:absolute;left:10px;right:10px;top:10px;z-index:500;display:flex;gap:8px">${chip('Todo el jale',S.mapAll,()=>set({mapAll:true}))}${chip('Solo '+mio[0],!S.mapAll,()=>set({mapAll:false,vsel:0}))}</div></div>
  <div class="body" style="gap:12px">
-  <div style="display:flex;align-items:center;gap:10px"><span style="width:14px;height:14px;border-radius:50%;background:#15803D;flex-shrink:0"></span><span style="font-size:15px;line-height:1.4"><strong>${list.length} obras buscan gente cerca de ti</strong>${nuevas?`, ${nuevas} publicadas hoy`:''}. Pícale a un punto y dile que quieres jalar.</span></div>
+  <div style="display:flex;align-items:center;gap:10px"><span style="width:14px;height:14px;border-radius:50%;background:#15803D;flex-shrink:0"></span><span style="font-size:15px;line-height:1.4">${sinMio?`Ahorita no hay obras de ${esc(mio[0])} cerca; te avisamos en cuanto salga una. Mientras, `:''}<strong>${list.length} obras buscan gente cerca de ti</strong>${nuevas?`, ${nuevas} publicadas hoy`:''}. Pícale a un punto y dile que quieres jalar.</span></div>
   ${sel?vacCard(sel,true):''}
   ${list.filter(v=>v!==sel).map(v=>`<button type="button" class="wk" style="border:0;padding:0;background:transparent;display:block" ${click(()=>{S.vsel=v.id;S.vwa=0;S.pw=null;S.mapView=null;render();window.scrollTo(0,0)})}>${vacCard(v,false)}</button>`).join('')}
  </div>`}
@@ -360,7 +374,7 @@ function initMapa(){const el=document.getElementById('map');if(!el)return;
  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap · © CARTO'}).addTo(m);
  L.control.zoom({position:'bottomright'}).addTo(m);
  L.marker(YO,{icon:L.divIcon({className:'',html:'<div class="yo"></div>',iconSize:[18,18],iconAnchor:[9,9]}),keyboard:false}).addTo(m).bindTooltip('Tú');
- const list=VAC.filter(v=>S.mapAll||S.regSel.includes(v.of));
+ const list=mapList();
  list.forEach(v=>{const cls=v.id===S.vsel?'pin sel':(S.vjalo.includes(v.id)?'pin ya':'pin');const z=v.id===S.vsel?30:26;
   L.marker(v.ll,{icon:L.divIcon({className:'',html:`<div class="${cls}"></div>`,iconSize:[z,z],iconAnchor:[z/2,z/2]}),title:v.of+' · '+v.quien}).addTo(m).on('click',()=>{S.mapView=[m.getCenter(),m.getZoom()];S.vsel=v.id;S.vwa=0;S.pw=null;render()})});
  if(S.mapView)m.setView(S.mapView[0],S.mapView[1]);else m.fitBounds(L.latLngBounds(list.map(v=>v.ll).concat([YO])),{padding:[50,50]});
@@ -383,7 +397,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;render()}});
 document.addEventListener('change',e=>{
  if(e.target.id==='fo')set({oficio:e.target.value==='Todos los oficios'?'Todos':e.target.value});
- if(e.target.id==='fm')set({muni:e.target.value});
+ if(e.target.id==='fm')set({muni:e.target.value==='Todos los municipios'?'Todos':e.target.value});
 });
 render();
 </script>
