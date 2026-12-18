@@ -10,6 +10,8 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
@@ -47,6 +49,14 @@ input,select{font-family:inherit;font-size:16px}
 .rate.on{color:#B45309}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#map{height:46vh;min-height:280px;width:100%;background:#E7E5E4;z-index:0}
+.pin{width:26px;height:26px;border-radius:50%;background:#15803D;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);position:relative}
+.pin::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px solid #15803D;opacity:.5;animation:pulso 1.8s ease-out infinite}
+.pin.sel{background:#C2410C;width:30px;height:30px}.pin.sel::after{border-color:#C2410C}
+.pin.ya{background:#57534E}.pin.ya::after{display:none}
+.yo{width:18px;height:18px;border-radius:50%;background:#1D4ED8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(29,78,216,.2)}
+@keyframes pulso{0%{transform:scale(.6);opacity:.7}100%{transform:scale(1.5);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pin::after{animation:none}}
 .ph{aspect-ratio:1/1;border-radius:10px;background:#D9D5CC;display:flex;align-items:center;justify-content:center;font-size:12px;color:#4A4F55}
 </style>
 </head>
@@ -91,7 +101,19 @@ const PLANES=[
  ['Trabajador Verificado','$49 / mes','Oficios y profesionistas','INE verificada, perfil con precio y fotos, avisos de vacantes por WhatsApp.'],
  ['Cuadrilla','$129 / mes','Maestros de obra con equipo','Perfil de equipo para hasta 8 personas.']
 ];
-const S={screen:'inicio',hist:[],oficio:'Todos',muni:'Todos',soloDisp:false,soloTool:false,selId:1,regSel:['Albañil oficial'],showAll:false,q:'',regTool:'completa',aTratar:false,publicada:false,toast:false,jalo:false,tipo:'Constructora',rate:0,giro:'Todos',provToast:0};
+const YO=[19.2545,-103.7295];
+const VAC=[
+ {id:1,tipo:'Constructora',quien:'Constructora Cerro Grande',of:'Albañil oficial',n:2,pago:'$550 al día',dur:'3 semanas',zona:'Villa de Álvarez',ll:[19.2790,-103.7445],hace:'hace 20 min',r:4.7},
+ {id:2,tipo:'Contratista',quien:'Contratista Ernesto Ruiz',of:'Chalán',n:3,pago:'$380 al día',dur:'2 semanas',zona:'Colima, Centro',ll:[19.2441,-103.7286],hace:'hace 1 hora',r:4.5},
+ {id:3,tipo:'Desarrolladora de vivienda',quien:'Desarrollos Valle Alto',of:'Electricista',n:1,pago:'$600 al día',dur:'1 mes',zona:'Colima, oriente',ll:[19.2615,-103.7010],hace:'hoy',r:4.8},
+ {id:4,tipo:'Maestro de obra',quien:'Maestro Ramiro Cárdenas',of:'Yesero',n:2,pago:'A tratar',dur:'10 días',zona:'Colima, sur',ll:[19.2345,-103.7175],hace:'hace 3 horas',r:4.6},
+ {id:5,tipo:'Despacho de arquitectura o ingeniería',quien:'Taller Arquitectura Tlayolan',of:'Residente de obra',n:1,pago:'$18,000 al mes',dur:'6 meses',zona:'Colima, poniente',ll:[19.2548,-103.7525],hace:'ayer',r:4.9},
+ {id:6,tipo:'Particular',quien:'Particular (su casa)',of:'Fontanero',n:1,pago:'$700 el trabajo',dur:'1 día',zona:'Villa de Álvarez',ll:[19.2705,-103.7228],hace:'hace 45 min',r:4.4},
+ {id:7,tipo:'Constructora',quien:'Constructora Cerro Grande',of:'Fierrero',n:2,pago:'$520 al día',dur:'1 mes',zona:'Villa de Álvarez, norte',ll:[19.2875,-103.7310],hace:'hoy',r:4.7},
+ {id:8,tipo:'Contratista',quien:'Contratista Lupita Mendoza',of:'Albañil oficial',n:1,pago:'$500 al día',dur:'2 semanas',zona:'Colima, Centro sur',ll:[19.2292,-103.7372],hace:'hace 2 horas',r:4.6}
+];
+const km=(a,b)=>{const R=6371,t=Math.PI/180,dl=(b[0]-a[0])*t,dg=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const S={screen:'inicio',vsel:0,vjalo:[],vwa:0,mapAll:true,mapView:null,hist:[],oficio:'Todos',muni:'Todos',soloDisp:false,soloTool:false,selId:1,regSel:['Albañil oficial'],showAll:false,q:'',regTool:'completa',aTratar:false,publicada:false,toast:false,jalo:false,tipo:'Constructora',rate:0,giro:'Todos',provToast:0};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const stars=r=>{const n=Math.round(r);return '★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n)};
@@ -103,7 +125,7 @@ function set(o){Object.assign(S,o);render()}
 function pickReg(o){const c=S.regSel;if(c.includes(o)){if(c.length>1)S.regSel=c.filter(x=>x!==o)}else if(c.length<3)S.regSel=c.concat([o]);render()}
 const chip=(label,isOn,f)=>`<button type="button" class="chip${isOn?' on':''}" ${click(f)}>${esc(label)}</button>`;
 const opts=(list,sel)=>list.map(m=>`<option${m===sel?' selected':''}>${esc(m)}</option>`).join('');
-const TITLES={anuncios:'Anúnciate',proveedores:'Directorio',registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
+const TITLES={mapa:'Jale cerca de ti',anuncios:'Anúnciate',proveedores:'Directorio',registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
 const backIcon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
 
 function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:36px 20px 28px;background:#FAFAF7;color:#1C1917;min-height:100vh">
@@ -166,6 +188,7 @@ function listo(){return `<div class="body" style="align-items:center;text-align:
   <span style="font-size:15px;line-height:1.45"><strong>Hay jale en Villa de Álvarez:</strong> ocupan 2 oficiales, $500 diarios, 3 semanas.</span>
   ${S.jalo?'<span class="ok" style="font-size:14px">✓ Le avisamos al constructor. Te escribe por WhatsApp.</span>':`<button type="button" class="btn" style="height:48px;font-weight:800" ${click(()=>set({jalo:true}))}>Jalo</button>`}
  </div>
+ <button type="button" class="btn green" style="height:60px" ${click(()=>go('mapa'))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>No esperes: ve el jale en el mapa</button>
  <button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1C1917">Ferretera El Volcán</span><span style="font-size:13px;color:#1C1917">10% en cemento y varilla con tu INE verificada</span></span></div></button>
  <div style="width:100%;background:#FDEBDD;border-radius:14px;padding:16px;text-align:left;font-size:14px;line-height:1.5;color:#7C2D12">Lanzamiento: gratis los primeros meses. Después, plan Trabajador Verificado por $49 al mes, con pago en OXXO.</div>
  <button type="button" class="btn out" ${click(()=>{S.hist=[];set({screen:'inicio',jalo:false})})}>Volver al inicio</button></div>`}
@@ -290,7 +313,40 @@ function anuncios(){
    </span></button></div>`)}
  <div class="card" style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:700">Cuánto da un municipio como Colima</span><span style="font-size:14px;line-height:1.5">1 Pez Gordo ($3,500) + 1 patrocinador ($1,500) + 2 banners ($1,998) + 3 tarjetas ($1,497) + 2 líneas ($598) = <strong>$9,093 al mes</strong>, con todos los espacios llenos.</span></div>
  </div>`}
-const VIEWS={anuncios,proveedores,inicio,registro,listo,quien,buscar,perfil,vacante,planes};
+
+function vacCard(v,big){const d=km(YO,v.ll).toFixed(1);const ya=S.vjalo.includes(v.id);
+ return `<div class="card" style="display:flex;flex-direction:column;gap:10px;${big?'border:2px solid #C2410C':''}">
+  <div style="display:flex;gap:12px;align-items:flex-start"><span class="av" style="width:44px;height:44px;border-radius:12px;background:${big?'#C2410C':'#1C1917'};font-size:14px">${esc(v.quien.split(' ').filter(w=>/^[A-ZÁÉÍÓÚ]/.test(w)).slice(0,2).map(w=>w[0]).join(''))}</span>
+   <span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:700;font-size:16px">${v.n>1?v.n+' × ':''}${esc(v.of)}</span><span style="font-size:14px">${esc(v.quien)}</span><span class="muted" style="font-size:13px">${esc(v.tipo)} · <span class="star">★</span> ${v.r} · <span class="ok">INE ✓</span></span></span>
+   <span style="font-weight:700;color:#C2410C;white-space:nowrap;font-size:15px">${esc(v.pago)}</span></div>
+  <div class="muted" style="font-size:13px;display:flex;gap:6px;flex-wrap:wrap"><span>📍 ${esc(v.zona)}, a ${d} km</span><span>· ${esc(v.dur)}</span><span>· publicada ${esc(v.hace)}</span></div>
+  ${big?(ya?`<div style="background:#E8F5EC;color:#14532D;border-radius:10px;padding:12px;font-size:14px;font-weight:600;line-height:1.45">✓ Ya le avisamos a ${esc(v.quien)} que quieres jalar, con tu perfil y tu INE verificada. Te escribe por WhatsApp.</div>
+   <button type="button" class="btn green" style="height:48px;font-size:15px" ${click(()=>set({vwa:v.id}))}>Escribirle yo por WhatsApp</button>
+   ${S.vwa===v.id?'<p style="margin:0;padding:10px;background:#1C1917;color:#fff;border-radius:10px;font-size:13px;line-height:1.4">En la app real abre WhatsApp con: "Hola, vi su vacante en Hay Jale y quiero jalar."</p>':''}`
+   :`<button type="button" class="btn" style="height:52px;font-weight:800;font-size:18px" ${click(()=>set({vjalo:S.vjalo.concat([v.id])}))}>Jalo</button>`):''}
+ </div>`}
+function mapa(){const mio=S.regSel;const list=VAC.filter(v=>S.mapAll||mio.includes(v.of)).sort((a,b)=>km(YO,a.ll)-km(YO,b.ll));
+ const sel=list.find(v=>v.id===S.vsel);const nuevas=list.filter(v=>/min|hora/.test(v.hace)).length;
+ return `<div style="position:relative"><div id="map" role="application" aria-label="Mapa de vacantes en Colima y Villa de Álvarez"></div>
+  <div style="position:absolute;left:10px;right:10px;top:10px;z-index:500;display:flex;gap:8px">${chip('Todo el jale',S.mapAll,()=>set({mapAll:true}))}${chip('Solo '+mio[0],!S.mapAll,()=>set({mapAll:false,vsel:0}))}</div></div>
+ <div class="body" style="gap:12px">
+  <div style="display:flex;align-items:center;gap:10px"><span style="width:14px;height:14px;border-radius:50%;background:#15803D;flex-shrink:0"></span><span style="font-size:15px;line-height:1.4"><strong>${list.length} obras buscan gente cerca de ti</strong>${nuevas?`, ${nuevas} publicadas hoy`:''}. Pícale a un punto y dile que quieres jalar.</span></div>
+  ${sel?vacCard(sel,true):''}
+  ${list.filter(v=>v!==sel).map(v=>`<button type="button" class="wk" style="border:0;padding:0;background:transparent;display:block" ${click(()=>{S.vsel=v.id;S.vwa=0;S.mapView=null;render();window.scrollTo(0,0)})}>${vacCard(v,false)}</button>`).join('')}
+ </div>`}
+function initMapa(){const el=document.getElementById('map');if(!el)return;
+ if(typeof L==='undefined'){el.innerHTML='<p style="padding:20px;margin:0;font-size:14px">No se pudo cargar el mapa. Abajo está la lista de vacantes.</p>';return}
+ const m=L.map(el,{zoomControl:false,attributionControl:true});
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap · © CARTO'}).addTo(m);
+ L.control.zoom({position:'bottomright'}).addTo(m);
+ L.marker(YO,{icon:L.divIcon({className:'',html:'<div class="yo"></div>',iconSize:[18,18],iconAnchor:[9,9]}),keyboard:false}).addTo(m).bindTooltip('Tú');
+ const list=VAC.filter(v=>S.mapAll||S.regSel.includes(v.of));
+ list.forEach(v=>{const cls=v.id===S.vsel?'pin sel':(S.vjalo.includes(v.id)?'pin ya':'pin');const z=v.id===S.vsel?30:26;
+  L.marker(v.ll,{icon:L.divIcon({className:'',html:`<div class="${cls}"></div>`,iconSize:[z,z],iconAnchor:[z/2,z/2]}),title:v.of+' · '+v.quien}).addTo(m).on('click',()=>{S.mapView=[m.getCenter(),m.getZoom()];S.vsel=v.id;S.vwa=0;render()})});
+ if(S.mapView)m.setView(S.mapView[0],S.mapView[1]);else m.fitBounds(L.latLngBounds(list.map(v=>v.ll).concat([YO])),{padding:[50,50]});
+}
+
+const VIEWS={mapa,anuncios,proveedores,inicio,registro,listo,quien,buscar,perfil,vacante,planes};
 function render(){
  for(const k in A)delete A[k];aid=0;
  const sc=S.screen;let h='';
@@ -300,6 +356,7 @@ function render(){
  const app=document.getElementById('app');
  const focused=document.activeElement&&document.activeElement.id;
  app.innerHTML=h;
+ if(sc==='mapa')initMapa();
  if(focused==='q'){const q=document.getElementById('q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a]()});
