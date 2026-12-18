@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1B1E22">
+<meta name="theme-color" content="#FAFAF7">
 <meta name="description" content="Hay Jale: oficios y profesionistas de la construcción en Colima, con INE verificada. Versión de prueba.">
 <title>Hay Jale</title>
 <link rel="manifest" href="manifest.json">
@@ -13,37 +13,37 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#F5F4F0}
-body{font-family:Inter,system-ui,sans-serif;color:#1B1E22;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#FAFAF7}
+body{font-family:Inter,system-ui,sans-serif;color:#1C1917;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;cursor:pointer}
 input,select{font-family:inherit;font-size:16px}
-#app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;background:#F5F4F0}
+#app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;background:#FAFAF7}
 .h{font-family:Archivo,sans-serif;font-weight:800}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #E2E0DA}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #E7E5E4}
 .back{width:44px;height:44px;border:0;background:transparent;border-radius:10px;display:flex;align-items:center;justify-content:center}
 .body{flex:1;padding:18px 16px 28px;display:flex;flex-direction:column;gap:16px}
-.lbl{font-size:13px;font-weight:700;color:#5B6168;letter-spacing:.5px}
+.lbl{font-size:13px;font-weight:700;color:#57534E;letter-spacing:.5px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips.row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
-.chip{flex-shrink:0;min-height:40px;padding:0 14px;border-radius:20px;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid #CFCCC4;background:#fff;color:#1B1E22}
-.chip.on{background:#1B1E22;border-color:#1B1E22;color:#fff}
+.chip{flex-shrink:0;min-height:40px;padding:0 14px;border-radius:20px;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid #D6D3D1;background:#fff;color:#1C1917}
+.chip.on{background:#1C1917;border-color:#1C1917;color:#fff}
 .btn{height:56px;border:0;border-radius:14px;background:#C2410C;color:#fff;font-size:17px;font-weight:700;width:100%}
-.btn.out{background:transparent;border:2px solid #1B1E22;color:#1B1E22}
+.btn.out{background:transparent;border:2px solid #1C1917;color:#1C1917}
 .btn.green{background:#15803D;display:flex;align-items:center;justify-content:center;gap:10px}
-.tog{min-height:44px;border-radius:10px;font-size:14px;font-weight:600;text-align:left;padding:0 14px;border:1px solid #CFCCC4;background:#fff;color:#1B1E22;width:100%}
+.tog{min-height:44px;border-radius:10px;font-size:14px;font-weight:600;text-align:left;padding:0 14px;border:1px solid #D6D3D1;background:#fff;color:#1C1917;width:100%}
 .tog.on{border-color:#15803D;background:#E8F5EC;color:#14532D}
-.card{background:#fff;border:1px solid #E2E0DA;border-radius:14px;padding:14px}
-.field{height:48px;border:1px solid #CFCCC4;border-radius:10px;padding:0 12px;background:#fff;width:100%}
-.muted{color:#5B6168}
+.card{background:#fff;border:1px solid #E7E5E4;border-radius:14px;padding:14px}
+.field{height:48px;border:1px solid #D6D3D1;border-radius:10px;padding:0 12px;background:#fff;width:100%}
+.muted{color:#57534E}
 .ok{color:#15803D;font-weight:700}
 .star{color:#B45309;letter-spacing:1px}
-.av{border-radius:50%;background:#1B1E22;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
-.wk{text-align:left;width:100%;display:flex;gap:12px;align-items:flex-start;color:#1B1E22}
-.nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #E2E0DA;padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
-.nav button{min-height:48px;border:0;border-radius:10px;font-size:13px;font-weight:700;background:transparent;color:#5B6168}
+.av{border-radius:50%;background:#1C1917;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.wk{text-align:left;width:100%;display:flex;gap:12px;align-items:flex-start;color:#1C1917}
+.nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #E7E5E4;padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
+.nav button{min-height:48px;border:0;border-radius:10px;font-size:13px;font-weight:700;background:transparent;color:#57534E}
 .nav button.on{background:#FDEBDD;color:#9A3412}
 .demo{background:#FEF3C7;color:#78350F;font-size:12px;text-align:center;padding:6px 10px}
-.rate{width:44px;height:44px;border:0;background:transparent;font-size:30px;line-height:1;padding:0;color:#CFCCC4}
+.rate{width:44px;height:44px;border:0;background:transparent;font-size:30px;line-height:1;padding:0;color:#D6D3D1}
 .rate.on{color:#B45309}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -104,15 +104,15 @@ function pickReg(o){const c=S.regSel;if(c.includes(o)){if(c.length>1)S.regSel=c.
 const chip=(label,isOn,f)=>`<button type="button" class="chip${isOn?' on':''}" ${click(f)}>${esc(label)}</button>`;
 const opts=(list,sel)=>list.map(m=>`<option${m===sel?' selected':''}>${esc(m)}</option>`).join('');
 const TITLES={anuncios:'Anúnciate',proveedores:'Directorio',registro:'Crea tu perfil',listo:'Perfil creado',quien:'¿Quién ocupa gente?',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',planes:'Planes'};
-const backIcon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B1E22" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+const backIcon='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
 
-function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:36px 20px 28px;background:#1B1E22;color:#fff;min-height:100vh">
+function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:36px 20px 28px;background:#FAFAF7;color:#1C1917;min-height:100vh">
  <div style="display:flex;flex-direction:column;gap:16px">
-  <div style="display:flex;align-items:center;gap:10px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FB923C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20"/><path d="M5 20V10l7-5 7 5v10"/><path d="M9 20v-6h6v6"/></svg><span class="h" style="font-size:24px">Hay Jale</span></div>
+  <div style="display:flex;align-items:center;gap:10px"><svg width="36" height="36" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#C2410C"/><path d="M24 52 L42 70 L80 30" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linejoin="miter"/><g stroke="#C2410C" stroke-width="3"><line x1="40" y1="54" x2="26" y2="68"/><line x1="49.9" y1="50.1" x2="61.5" y2="61.1"/><line x1="62" y1="37.3" x2="73.6" y2="48.3"/></g></svg><span class="h" style="font-size:24px">Hay Jale</span></div>
   <h1 class="h" style="margin:20px 0 0;font-size:36px;line-height:1.08;letter-spacing:-1px">¿Buscas jale u ocupas gente?</h1>
-  <p style="margin:0;font-size:16px;line-height:1.5;color:#D4D4D0">Oficios y profesionistas de la construcción, con INE verificada. El trato, directo por WhatsApp.</p>
+  <p style="margin:0;font-size:16px;line-height:1.5;color:#57534E">Oficios y profesionistas de la construcción, con INE verificada. El trato, directo por WhatsApp.</p>
  </div>
- <button type="button" ${click(()=>go('proveedores'))} style="border:0;padding:0;border-radius:18px;overflow:hidden;background:#FFFFFF;text-align:left;color:#1B1E22;display:flex;flex-direction:column;width:100%">
+ <button type="button" ${click(()=>go('proveedores'))} style="border:1px solid #E7E5E4;box-shadow:0 2px 8px rgba(28,25,23,.06);padding:0;border-radius:18px;overflow:hidden;background:#FFFFFF;text-align:left;color:#1C1917;display:flex;flex-direction:column;width:100%">
    <span style="position:relative;display:block;height:150px;background:linear-gradient(140deg,#C2410C 0%,#7C2D12 70%,#431407 100%)">
     <svg width="150" height="150" viewBox="0 0 24 24" fill="none" stroke="#FDBA74" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute;right:-18px;bottom:-22px"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>
     <span style="position:absolute;left:16px;top:14px;font-size:11px;font-weight:700;letter-spacing:.5px;color:#FED7AA">PATROCINADO · EJEMPLO</span>
@@ -120,16 +120,16 @@ function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;
    </span>
    <span style="display:flex;align-items:center;gap:12px;padding:12px 14px">
     <span class="av" style="width:40px;height:40px;border-radius:10px;background:#C2410C;font-size:13px">EV</span>
-    <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-weight:700;font-size:15px">Ferretera El Volcán</span><span style="font-size:12px;color:#5B6168">Con tu INE verificada · Entrega a obra</span></span>
+    <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-weight:700;font-size:15px">Ferretera El Volcán</span><span style="font-size:12px;color:#57534E">Con tu INE verificada · Entrega a obra</span></span>
     <span style="font-size:13px;font-weight:700;color:#9A3412">Ver</span>
    </span></button>
  <div style="display:flex;flex-direction:column;gap:12px">
   <button type="button" class="btn" style="height:60px" ${click(()=>go('registro'))}>Busco jale</button>
-  <button type="button" class="btn out" style="height:60px;border-color:#fff;color:#fff" ${click(()=>go('quien'))}>Ocupo gente</button>
-  <button type="button" ${click(()=>go('proveedores'))} style="min-height:52px;border:1px solid #3A3F45;background:#25292E;border-radius:14px;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px">
-   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FDBA74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/><path d="M9 21v-5h6v5"/><path d="M9 11h6"/></svg>
+  <button type="button" class="btn out" style="height:60px" ${click(()=>go('quien'))}>Ocupo gente</button>
+  <button type="button" ${click(()=>go('proveedores'))} style="min-height:52px;border:1px solid #E7E5E4;background:#FFFFFF;border-radius:14px;color:#1C1917;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px">
+   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/><path d="M9 21v-5h6v5"/><path d="M9 11h6"/></svg>
    Directorio: ferreterías, concreteras y más</button>
-  <p style="margin:0;font-size:12px;color:#B8B8B2;text-align:center">Versión de prueba. Perfiles y negocios son de ejemplo.</p>
+  <p style="margin:0;font-size:12px;color:#57534E;text-align:center">Versión de prueba. Perfiles y negocios son de ejemplo.</p>
  </div></div>`}
 
 function registro(){
@@ -148,7 +148,7 @@ function registro(){
    <input id="q" class="field" type="search" placeholder="Ej. aluminero, residente, arquitecto" value="${esc(S.q)}">
    ${grupos.map(g=>`<div style="display:flex;flex-direction:column;gap:8px"><span class="lbl" style="font-size:12px">${g[0]}</span><div class="chips">${g[1].map(o=>chip(o,S.regSel.includes(o),()=>pickReg(o))).join('')}</div></div>`).join('')}
    ${grupos.length?'':'<span class="muted" style="font-size:13px">No está en la lista. En la app real lo escribes como "Otro oficio".</span>'}
-   <button type="button" class="btn" style="height:44px;background:#1B1E22;font-size:15px" ${click(()=>set({showAll:false,q:''}))}>Listo</button></div>`}
+   <button type="button" class="btn" style="height:44px;background:#1C1917;font-size:15px" ${click(()=>set({showAll:false,q:''}))}>Listo</button></div>`}
  </div>
  <div style="display:flex;flex-direction:column;gap:8px"><label for="rm" class="lbl">3. ¿EN QUÉ MUNICIPIO TRABAJAS?</label><select id="rm" class="field">${opts(MUNIS,'Colima')}</select></div>
  <div style="display:flex;flex-direction:column;gap:8px"><span class="lbl">4. ¿TRAES HERRAMIENTA?</span><div class="chips">${[['completa','Sí, completa'],['basica','Solo básica'],['no','No tengo']].map(t=>chip(t[1],S.regTool===t[0],()=>set({regTool:t[0]}))).join('')}</div></div>
@@ -160,13 +160,13 @@ function registro(){
 function listo(){return `<div class="body" style="align-items:center;text-align:center">
  <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
  <h2 class="h" style="margin:0;font-size:28px">¡Ya estás inscrito!</h2>
- <p class="muted" style="margin:0;font-size:16px;line-height:1.5">Tu perfil de <strong style="color:#1B1E22">${esc(S.regSel.join(', '))}</strong> ya aparece en las búsquedas. Te avisamos por WhatsApp cuando haya jale en tu zona.</p>
+ <p class="muted" style="margin:0;font-size:16px;line-height:1.5">Tu perfil de <strong style="color:#1C1917">${esc(S.regSel.join(', '))}</strong> ya aparece en las búsquedas. Te avisamos por WhatsApp cuando haya jale en tu zona.</p>
  <div class="card" style="width:100%;text-align:left;border:2px solid #C2410C;display:flex;flex-direction:column;gap:10px">
   <span class="lbl" style="font-size:12px;color:#9A3412">ASÍ TE LLEGAN LAS VACANTES</span>
   <span style="font-size:15px;line-height:1.45"><strong>Hay jale en Villa de Álvarez:</strong> ocupan 2 oficiales, $500 diarios, 3 semanas.</span>
   ${S.jalo?'<span class="ok" style="font-size:14px">✓ Le avisamos al constructor. Te escribe por WhatsApp.</span>':`<button type="button" class="btn" style="height:48px;font-weight:800" ${click(()=>set({jalo:true}))}>Jalo</button>`}
  </div>
- <button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1B1E22">Ferretera El Volcán</span><span style="font-size:13px;color:#1B1E22">10% en cemento y varilla con tu INE verificada</span></span></div></button>
+ <button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1C1917">Ferretera El Volcán</span><span style="font-size:13px;color:#1C1917">10% en cemento y varilla con tu INE verificada</span></span></div></button>
  <div style="width:100%;background:#FDEBDD;border-radius:14px;padding:16px;text-align:left;font-size:14px;line-height:1.5;color:#7C2D12">Lanzamiento: gratis los primeros meses. Después, plan Trabajador Verificado por $49 al mes, con pago en OXXO.</div>
  <button type="button" class="btn out" ${click(()=>{S.hist=[];set({screen:'inicio',jalo:false})})}>Volver al inicio</button></div>`}
 
@@ -189,8 +189,8 @@ function buscar(){
    <span class="muted" style="font-size:13px">${esc(w.oficio)} · ${esc(w.muni)}</span>
    <span style="display:flex;gap:10px;font-size:12px;font-weight:600;flex-wrap:wrap"><span class="ok" style="font-weight:600">✓ INE verificada</span><span><span class="star" aria-hidden="true">${stars(w.rating)}</span> ${w.rating} (${w.obras} obras)</span></span>
    ${w.tool?`<span style="font-size:12px;font-weight:600">${TOOLTAG[w.tool]}</span>`:''}
-   <span style="font-size:12px;font-weight:700;color:${w.disp?'#15803D':'#5B6168'}">${w.dispTxt}</span>
-  </span></button>${i===1?`<button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1B1E22">Ferretera El Volcán</span><span style="font-size:13px;color:#1B1E22">10% en cemento y varilla con tu INE verificada</span></span></div></button>`:''}`).join('')}
+   <span style="font-size:12px;font-weight:700;color:${w.disp?'#15803D':'#57534E'}">${w.dispTxt}</span>
+  </span></button>${i===1?`<button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1C1917">Ferretera El Volcán</span><span style="font-size:13px;color:#1C1917">10% en cemento y varilla con tu INE verificada</span></span></div></button>`:''}`).join('')}
  ${list.length?'':'<p class="muted" style="text-align:center;font-size:14px">Nadie con ese filtro todavía. Publica una vacante y avisamos a todos.</p>'}
  </div>`}
 
@@ -201,11 +201,11 @@ function perfil(){const w=W.find(x=>x.id===S.selId)||W[0];return `<div class="bo
   <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Cobra</div><div style="font-weight:700;font-size:14px">${w.precio}</div></div>
   <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Calificación</div><div style="font-weight:700;font-size:14px">${w.rating} <span class="star">★</span></div></div>
   <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Obras</div><div style="font-weight:700;font-size:14px">${w.obras}</div></div></div>
- <div class="card" style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:${w.disp?'#15803D':'#5B6168'}">${w.dispTxt}</span><span style="font-size:14px">${esc(w.herr)}</span></div>
+ <div class="card" style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;font-weight:700;color:${w.disp?'#15803D':'#57534E'}">${w.dispTxt}</span><span style="font-size:14px">${esc(w.herr)}</span></div>
  <div class="grid3"><div class="ph">Foto obra</div><div class="ph" style="background:#CFCAC0">Foto obra</div><div class="ph">Foto obra</div></div>
  <div class="card"><div style="font-size:13px;font-weight:700"><span class="star">★★★★★</span> Constructora del Valle</div><div class="muted" style="font-size:14px;line-height:1.45;margin-top:6px">"Llegó puntual las 3 semanas y dejó la losa bien nivelada."</div></div>
  <button type="button" class="btn green" ${click(()=>set({toast:true}))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.4A9 9 0 1 1 21 12z"/></svg>Contactar por WhatsApp</button>
- ${S.toast?'<p style="margin:0;padding:12px;background:#1B1E22;color:#fff;border-radius:10px;font-size:13px;line-height:1.4">En la app real este botón abre WhatsApp con un mensaje listo: "Hola, te vi en Hay Jale…"</p>':''}
+ ${S.toast?'<p style="margin:0;padding:12px;background:#1C1917;color:#fff;border-radius:10px;font-size:13px;line-height:1.4">En la app real este botón abre WhatsApp con un mensaje listo: "Hola, te vi en Hay Jale…"</p>':''}
  <div class="card" style="display:flex;flex-direction:column;gap:10px"><span style="font-size:15px;font-weight:700">¿Ya jaló contigo? Califícalo</span>
   <div style="display:flex;gap:4px">${[1,2,3,4,5].map(n=>`<button type="button" class="rate${n<=S.rate?' on':''}" aria-label="${n} estrellas" ${click(()=>set({rate:n}))}>★</button>`).join('')}</div>
   <span class="muted" style="font-size:13px">${S.rate?`Gracias. Le pusiste ${S.rate} ${S.rate===1?'estrella':'estrellas'}. Solo califica quien de verdad lo contrató.`:'Toca las estrellas. El trabajador también te califica a ti: si pagas a tiempo, si cumples lo acordado.'}</span></div>
@@ -215,7 +215,7 @@ function vacante(){
  if(S.publicada)return `<div class="body" style="align-items:center;text-align:center;padding-top:40px">
   <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
   <h2 class="h" style="margin:0;font-size:24px">Vacante publicada</h2>
-  <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Avisamos por WhatsApp a <strong style="color:#1B1E22">23 personas disponibles</strong> de ese oficio en tu municipio. Los que contesten "Jalo" te escriben directo.</p>
+  <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Avisamos por WhatsApp a <strong style="color:#1C1917">23 personas disponibles</strong> de ese oficio en tu municipio. Los que contesten "Jalo" te escriben directo.</p>
   <button type="button" class="btn out" ${click(()=>go('buscar'))}>Ver gente</button>
   <div class="card" style="width:100%;text-align:left;display:flex;flex-direction:column;gap:6px;background:#FFFBF5;border-color:#F3C9A8">
    <span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO FICTICIO</span>
@@ -239,13 +239,13 @@ function planes(){return `<div class="body" style="gap:10px">${PLANES.map(p=>`<d
 function proveedores(){
  const list=PROV.filter(p=>S.giro==='Todos'||p.giro===S.giro).sort((a,b)=>b.destacado-a.destacado);
  return `<div class="body" style="gap:12px">
- <div style="background:#1B1E22;color:#fff;border-radius:14px;padding:14px;font-size:13px;line-height:1.45">Hay Jale en Colima, con el apoyo de <strong>Rentas El Nevado</strong>. <span style="color:#B8B8B2">(Patrocinador de municipio, ejemplo ficticio)</span></div>
- <div style="border-radius:14px;overflow:hidden;background:#fff;border:1px solid #E2E0DA"><div style="height:110px;background:linear-gradient(135deg,#57534E,#292524);display:flex;align-items:flex-end;padding:12px"><span class="h" style="color:#fff;font-size:21px;line-height:1.1">Concreto premezclado con bomba</span></div><div style="padding:12px;display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:700;letter-spacing:.5px;color:#9A3412">PATROCINADO · EJEMPLO</span><span style="font-weight:700">Concretos La Parota · Tecomán</span><span style="font-size:13px">¿Colado el sábado? Pide antes del jueves y la bomba va sin costo.</span></div></div>
+ <div style="background:#1C1917;color:#fff;border-radius:14px;padding:14px;font-size:13px;line-height:1.45">Hay Jale en Colima, con el apoyo de <strong>Rentas El Nevado</strong>. <span style="color:#B8B8B2">(Patrocinador de municipio, ejemplo ficticio)</span></div>
+ <div style="border-radius:14px;overflow:hidden;background:#fff;border:1px solid #E7E5E4"><div style="height:110px;background:linear-gradient(135deg,#57534E,#292524);display:flex;align-items:flex-end;padding:12px"><span class="h" style="color:#fff;font-size:21px;line-height:1.1">Concreto premezclado con bomba</span></div><div style="padding:12px;display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:700;letter-spacing:.5px;color:#9A3412">PATROCINADO · EJEMPLO</span><span style="font-weight:700">Concretos La Parota · Tecomán</span><span style="font-size:13px">¿Colado el sábado? Pide antes del jueves y la bomba va sin costo.</span></div></div>
  <div class="chips row">${GIROS.map(g=>chip(g,S.giro===g,()=>set({giro:g}))).join('')}</div>
  <span class="muted" style="font-size:12px">Negocios inventados para mostrar cómo se vería. No son proveedores reales.</span>
  ${list.map(p=>`<div class="card" style="display:flex;flex-direction:column;gap:8px;${p.destacado?'border:2px solid #C2410C':''}">
   <div style="display:flex;gap:12px;align-items:center">
-   <span class="av" style="width:46px;height:46px;font-size:15px;border-radius:12px;background:${p.destacado?'#C2410C':'#1B1E22'}">${p.ini}</span>
+   <span class="av" style="width:46px;height:46px;font-size:15px;border-radius:12px;background:${p.destacado?'#C2410C':'#1C1917'}">${p.ini}</span>
    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-weight:700;font-size:15px">${esc(p.nombre)}</span>${p.destacado?'<span style="font-size:11px;font-weight:700;color:#9A3412;background:#FDEBDD;border-radius:6px;padding:2px 6px">DESTACADO</span>':''}</div>
     <span class="muted" style="font-size:13px">${p.giro} · ${p.muni}</span></div></div>
@@ -253,7 +253,7 @@ function proveedores(){
   <span style="font-size:13px">${esc(p.extra)}</span>
   <span class="muted" style="font-size:12px">${esc(p.dir)} · ${esc(p.horario)}</span>
   <button type="button" class="btn green" style="height:46px;font-size:15px" ${click(()=>set({provToast:p.id}))}>Pedir por WhatsApp</button>
-  ${S.provToast===p.id?'<p style="margin:0;padding:10px;background:#1B1E22;color:#fff;border-radius:10px;font-size:13px">En la app real abre WhatsApp con el negocio: "Hola, los vi en Hay Jale…"</p>':''}
+  ${S.provToast===p.id?'<p style="margin:0;padding:10px;background:#1C1917;color:#fff;border-radius:10px;font-size:13px">En la app real abre WhatsApp con el negocio: "Hola, los vi en Hay Jale…"</p>':''}
  </div>`).join('')}
  <div class="card" style="text-align:center;display:flex;flex-direction:column;gap:8px"><span style="font-weight:700">¿Tienes un negocio del ramo?</span><span class="muted" style="font-size:13px">Aparece gratis en el directorio o anúnciate desde $299 al mes.</span><button type="button" class="btn" style="height:46px;font-size:15px" ${click(()=>go('anuncios'))}>Ver espacios para anunciarse</button></div>
  </div>`}
@@ -262,22 +262,22 @@ function anuncios(){
  const sec=(n,titulo,precio,donde,cuantos,mock)=>`<div style="display:flex;flex-direction:column;gap:10px">
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="h" style="font-size:18px">${n}. ${titulo}</span><span style="font-weight:700;color:#C2410C;white-space:nowrap">${precio}</span></div>
   <span class="muted" style="font-size:13px;line-height:1.45">${donde}</span>
-  <div style="border:2px dashed #CFCCC4;border-radius:16px;padding:10px;background:#EEECE6">${mock}</div>
+  <div style="border:2px dashed #D6D3D1;border-radius:16px;padding:10px;background:#EEECE6">${mock}</div>
   <span style="font-size:12px;font-weight:600">${cuantos}</span></div>`;
  return `<div class="body" style="gap:22px">
  <div><h2 class="h" style="margin:0 0 6px;font-size:24px">Espacios para anunciarse</h2><p class="muted" style="margin:0;font-size:14px;line-height:1.5">Pocos anuncios y bien puestos: la app no se llena de publicidad, por eso cada espacio vale más. Precios por municipio, al mes. Todos los negocios son de ejemplo.</p></div>
  ${sec(1,'Ficha en el directorio','Gratis','Aparece en la pestaña Proveedores, por giro y municipio.','Sin límite de negocios.',
   `<div class="card" style="display:flex;gap:10px;align-items:center;padding:12px"><span class="av" style="width:36px;height:36px;border-radius:10px;font-size:12px">FT</span><span style="display:flex;flex-direction:column"><span style="font-weight:700;font-size:14px">Ferre-Tlaco Armería</span><span class="muted" style="font-size:12px">Ferreterías · Armería · WhatsApp</span></span></div>`)}
  ${sec(2,'Chico: línea en avisos de vacante','$299','Una línea al final de cada aviso de vacante que le llega por WhatsApp a los trabajadores del municipio.','Máximo 2 anunciantes por municipio, se turnan.',
-  `<div style="background:#DCF8C6;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;color:#1B1E22"><strong>Hay jale en Villa de Álvarez:</strong> ocupan 2 oficiales, $500 diarios. Contesta <strong>Jalo</strong>.<br><span style="color:#5B6168">— Tu herramienta en Rentas El Nevado: revolvedora $450 el día.</span></div>`)}
+  `<div style="background:#DCF8C6;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;color:#1C1917"><strong>Hay jale en Villa de Álvarez:</strong> ocupan 2 oficiales, $500 diarios. Contesta <strong>Jalo</strong>.<br><span style="color:#57534E">— Tu herramienta en Rentas El Nevado: revolvedora $450 el día.</span></div>`)}
  ${sec(3,'Mediano: tarjeta entre resultados','$499','Una tarjeta con logo y promoción entre los trabajadores que busca el constructor, y arriba en Proveedores con la etiqueta Destacado.','Sale 1 tarjeta por cada 6 resultados. Máximo 3 anunciantes por municipio.',
   `<div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="display:flex;flex-direction:column;gap:2px">${tag('PATROCINADO')}<span style="font-weight:700;font-size:14px">Ferretera El Volcán</span><span style="font-size:13px">10% en cemento y varilla con tu INE verificada</span></span></div>`)}
  ${sec(4,'Grande: banner con foto','$999','Banner grande con foto, promoción y botón, arriba de Proveedores y en la pantalla de vacante publicada.','Máximo 2 anunciantes por municipio, se turnan cada día.',
-  `<div style="border-radius:14px;overflow:hidden;background:#fff;border:1px solid #E2E0DA"><div style="height:120px;background:linear-gradient(135deg,#57534E,#292524);display:flex;align-items:flex-end;padding:12px"><span class="h" style="color:#fff;font-size:22px;line-height:1.1">Concreto premezclado<br>con bomba</span></div><div style="padding:12px;display:flex;flex-direction:column;gap:8px">${tag('PATROCINADO')}<span style="font-weight:700">Concretos La Parota · Tecomán</span><span style="font-size:13px">¿Colado el sábado? Pide antes del jueves y la bomba va sin costo.</span><span class="btn green" style="height:42px;font-size:14px;display:flex;align-items:center;justify-content:center">Pedir por WhatsApp</span></div></div>`)}
+  `<div style="border-radius:14px;overflow:hidden;background:#fff;border:1px solid #E7E5E4"><div style="height:120px;background:linear-gradient(135deg,#57534E,#292524);display:flex;align-items:flex-end;padding:12px"><span class="h" style="color:#fff;font-size:22px;line-height:1.1">Concreto premezclado<br>con bomba</span></div><div style="padding:12px;display:flex;flex-direction:column;gap:8px">${tag('PATROCINADO')}<span style="font-weight:700">Concretos La Parota · Tecomán</span><span style="font-size:13px">¿Colado el sábado? Pide antes del jueves y la bomba va sin costo.</span><span class="btn green" style="height:42px;font-size:14px;display:flex;align-items:center;justify-content:center">Pedir por WhatsApp</span></div></div>`)}
  ${sec(5,'Patrocinador del municipio','$1,500','Una franja con su nombre arriba de Buscar gente y de Proveedores, más una tarjeta mediana incluida.','Solo 1 por municipio. Exclusivo de su giro.',
-  `<div style="background:#1B1E22;border-radius:14px;padding:12px;color:#fff;font-size:13px;line-height:1.45">Hay Jale en Colima, con el apoyo de <strong>Rentas El Nevado</strong>.</div>`)}
+  `<div style="background:#1C1917;border-radius:14px;padding:12px;color:#fff;font-size:13px;line-height:1.45">Hay Jale en Colima, con el apoyo de <strong>Rentas El Nevado</strong>.</div>`)}
  ${sec(6,'El Pez Gordo: portada de la app','$3,500','El espacio grande de la pantalla de inicio. Lo ve todo el que abre la app en ese municipio, trabajadores y constructores, antes que cualquier otra cosa.','Solo 1 por municipio. Contrato mínimo de 3 meses. Incluye un banner grande.',
-  `<div style="background:#1B1E22;border-radius:16px;padding:12px"><button type="button" tabindex="-1" style="border:0;padding:0;border-radius:18px;overflow:hidden;background:#FFFFFF;text-align:left;color:#1B1E22;display:flex;flex-direction:column;width:100%">
+  `<div style="background:#FAFAF7;border:1px solid #E7E5E4;border-radius:16px;padding:12px"><button type="button" tabindex="-1" style="border:0;padding:0;border-radius:18px;overflow:hidden;background:#FFFFFF;text-align:left;color:#1C1917;display:flex;flex-direction:column;width:100%">
    <span style="position:relative;display:block;height:150px;background:linear-gradient(140deg,#C2410C 0%,#7C2D12 70%,#431407 100%)">
     <svg width="150" height="150" viewBox="0 0 24 24" fill="none" stroke="#FDBA74" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute;right:-18px;bottom:-22px"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>
     <span style="position:absolute;left:16px;top:14px;font-size:11px;font-weight:700;letter-spacing:.5px;color:#FED7AA">PATROCINADO · EJEMPLO</span>
@@ -285,7 +285,7 @@ function anuncios(){
    </span>
    <span style="display:flex;align-items:center;gap:12px;padding:12px 14px">
     <span class="av" style="width:40px;height:40px;border-radius:10px;background:#C2410C;font-size:13px">EV</span>
-    <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-weight:700;font-size:15px">Ferretera El Volcán</span><span style="font-size:12px;color:#5B6168">Con tu INE verificada · Entrega a obra</span></span>
+    <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-weight:700;font-size:15px">Ferretera El Volcán</span><span style="font-size:12px;color:#57534E">Con tu INE verificada · Entrega a obra</span></span>
     <span style="font-size:13px;font-weight:700;color:#9A3412">Ver</span>
    </span></button></div>`)}
  <div class="card" style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:700">Cuánto da un municipio como Colima</span><span style="font-size:14px;line-height:1.5">1 Pez Gordo ($3,500) + 1 patrocinador ($1,500) + 2 banners ($1,998) + 3 tarjetas ($1,497) + 2 líneas ($598) = <strong>$9,093 al mes</strong>, con todos los espacios llenos.</span></div>
