@@ -114,7 +114,10 @@ function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;
  <div style="display:flex;flex-direction:column;gap:12px">
   <button type="button" class="btn" style="height:60px" ${click(()=>go('registro'))}>Busco jale</button>
   <button type="button" class="btn out" style="height:60px;border-color:#fff;color:#fff" ${click(()=>go('quien'))}>Ocupo gente</button>
-  <p style="margin:6px 0 0;font-size:12px;color:#B8B8B2;text-align:center">Versión de prueba. Los perfiles que verás son de ejemplo.</p>
+  <button type="button" ${click(()=>go('proveedores'))} style="margin-top:6px;border:1px solid #3A3F45;background:#25292E;border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center;color:#fff;text-align:left">
+   <span class="av" style="width:40px;height:40px;border-radius:10px;background:#C2410C;font-size:13px">EV</span>
+   <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:700;color:#FDBA74;letter-spacing:.5px">PATROCINADOR EN COLIMA · EJEMPLO</span><span style="font-size:14px;font-weight:700">Ferretera El Volcán</span><span style="font-size:12px;color:#D4D4D0">Ver proveedores y promociones</span></span></button>
+  <p style="margin:6px 0 0;font-size:12px;color:#B8B8B2;text-align:center">Versión de prueba. Perfiles y negocios son de ejemplo.</p>
  </div></div>`}
 
 function registro(){
@@ -151,6 +154,7 @@ function listo(){return `<div class="body" style="align-items:center;text-align:
   <span style="font-size:15px;line-height:1.45"><strong>Hay jale en Villa de Álvarez:</strong> ocupan 2 oficiales, $500 diarios, 3 semanas.</span>
   ${S.jalo?'<span class="ok" style="font-size:14px">✓ Le avisamos al constructor. Te escribe por WhatsApp.</span>':`<button type="button" class="btn" style="height:48px;font-weight:800" ${click(()=>set({jalo:true}))}>Jalo</button>`}
  </div>
+ <button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1B1E22">Ferretera El Volcán</span><span style="font-size:13px;color:#1B1E22">10% en cemento y varilla con tu INE verificada</span></span></div></button>
  <div style="width:100%;background:#FDEBDD;border-radius:14px;padding:16px;text-align:left;font-size:14px;line-height:1.5;color:#7C2D12">Lanzamiento: gratis los primeros meses. Después, plan Trabajador Verificado por $49 al mes, con pago en OXXO.</div>
  <button type="button" class="btn out" ${click(()=>{S.hist=[];set({screen:'inicio',jalo:false})})}>Volver al inicio</button></div>`}
 
@@ -166,7 +170,7 @@ function buscar(){
  <button type="button" class="tog${S.soloDisp?' on':''}" ${click(()=>set({soloDisp:!S.soloDisp}))}>${S.soloDisp?'✓ ':''}Solo disponibles esta semana</button>
  <button type="button" class="tog${S.soloTool?' on':''}" ${click(()=>set({soloTool:!S.soloTool}))}>${S.soloTool?'✓ ':''}Solo con herramienta completa</button>
  <span class="muted" style="font-size:13px">${list.length} ${list.length===1?'persona encontrada':'personas encontradas'} (ejemplo)</span>
- ${list.map(w=>`<button type="button" class="card wk" ${click(()=>{S.selId=w.id;S.rate=0;go('perfil')})}>
+ ${list.map((w,i)=>`<button type="button" class="card wk" ${click(()=>{S.selId=w.id;S.rate=0;go('perfil')})}>
   <span class="av" style="width:46px;height:46px;font-size:15px">${w.ini}</span>
   <span style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0">
    <span style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:700;font-size:15px">${esc(w.nombre)}</span><span style="font-weight:700;font-size:15px;color:#C2410C;white-space:nowrap">${w.precio}</span></span>
@@ -174,7 +178,7 @@ function buscar(){
    <span style="display:flex;gap:10px;font-size:12px;font-weight:600;flex-wrap:wrap"><span class="ok" style="font-weight:600">✓ INE verificada</span><span><span class="star" aria-hidden="true">${stars(w.rating)}</span> ${w.rating} (${w.obras} obras)</span></span>
    ${w.tool?`<span style="font-size:12px;font-weight:600">${TOOLTAG[w.tool]}</span>`:''}
    <span style="font-size:12px;font-weight:700;color:${w.disp?'#15803D':'#5B6168'}">${w.dispTxt}</span>
-  </span></button>`).join('')}
+  </span></button>${i===1?`<button type="button" style="border:0;padding:0;background:transparent;width:100%" ${click(()=>go('proveedores'))}><div class="card" style="display:flex;gap:12px;align-items:center;background:#FFFBF5;border-color:#F3C9A8;"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#C2410C;font-size:14px">EV</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:11px;font-weight:700;color:#9A3412;letter-spacing:.5px">PATROCINADO · EJEMPLO</span><span style="font-size:14px;font-weight:700;color:#1B1E22">Ferretera El Volcán</span><span style="font-size:13px;color:#1B1E22">10% en cemento y varilla con tu INE verificada</span></span></div></button>`:''}`).join('')}
  ${list.length?'':'<p class="muted" style="text-align:center;font-size:14px">Nadie con ese filtro todavía. Publica una vacante y avisamos a todos.</p>'}
  </div>`}
 
