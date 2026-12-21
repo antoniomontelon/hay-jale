@@ -166,6 +166,8 @@ h3.sub{font-size:16px;margin:18px 0 6px}
 .items input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;width:100%;font-size:16px;background:var(--bg);text-align:center}
 .items .auto{font-size:12px;color:var(--ok);text-align:center}
 .sticky{position:sticky;top:10px}
+.row-act{display:block;margin-top:6px}
+.ev.v{border-color:var(--lime);background:var(--limez)}
 /* sheet (cotización / orden) */
 .sheet{background:#fff;color:#111;border:1px solid #ccc;border-radius:6px;padding:28px;font-size:13px;line-height:1.4}
 .sheet .top{display:flex;justify-content:space-between;gap:10px;border-bottom:6px solid #a5cd39;padding-bottom:10px;margin-bottom:12px}
@@ -332,6 +334,16 @@ h3.sub{font-size:16px;margin:18px 0 6px}
             <label class="btn">Subir fotos<input type="file" id="evFile" accept="image/*" multiple></label>
           </div>
           <div class="evg" id="evG"></div>
+        </div>
+        <div class="ev v">
+          <h3>Fotos de la visita / trabajo realizado</h3>
+          <p class="note" style="margin:0">Quien hizo la visita o el trabajo sube aquí sus fotos. Queda registrado quién las subió y cuándo.</p>
+          <div class="upl" style="margin-top:8px">
+            <select id="vfTipo" aria-label="Tipo de foto" style="min-height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px"><option>Antes</option><option>Durante</option><option>Trabajo terminado</option><option>Visita técnica</option><option>Problema encontrado</option></select>
+            <input id="vfNota" placeholder="Comentario (opcional)" aria-label="Comentario" style="min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;flex:1 1 160px;font-size:16px">
+            <label class="btn">Subir fotos<input type="file" id="vfFile" accept="image/*" multiple></label>
+          </div>
+          <div class="evg" id="vfG"></div>
         </div>
       </div>
       <div id="dHist"></div>

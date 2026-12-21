@@ -132,7 +132,8 @@ function put(col,id,data,label,accion){
   const rec={...(prev||{}),...data,updatedBy:me,updatedAt:now};
   if(!prev){rec.createdBy=me;rec.createdAt=now;rec.by=rec.by||me;rec.at=rec.at||now;rec.suc=rec.suc||newSuc()}
   const cambios=prev?diff(col,prev,rec):[];
-  if(prev&&!cambios.length&&JSON.stringify(prev.ev||[])===JSON.stringify(rec.ev||[])){return rid}
+  if(prev)for(const[k,l]of[['ev','Evidencias previas'],['fotos','Fotos de la visita']]){const a=(prev[k]||[]).length,b=(rec[k]||[]).length;if(a!==b)cambios.push({campo:l,antes:a+' fotos',despues:b+' fotos'})}
+  if(prev&&!cambios.length){return rid}
   DB[col][rid]=rec;
   DB.hist[uid()]={mod:MODN[col],ref:rid,label:label||'',by:me,at:now,accion:accion||(prev?'editar':'crear'),cambios};
   persist();return rid;
@@ -189,7 +190,7 @@ $('gDel').onclick=()=>{if($('gDel').dataset.s!=='1'){$('gDel').dataset.s='1';$('
 function shrink(file,max=720){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.62))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
 
 /* ===================== AGENDA ===================== */
-let week=monday(new Date()),editing=null,draftEv=[];
+let week=monday(new Date()),editing=null,draftEv=[],draftVf=[];
 let view=store.get('agp-view',innerWidth<700?'list':'week');
 let seen=store.get('agp-seen2',{});
 const splitT=s=>String(s||'').split(/\s*(?:\/|,|\sy\s)\s*/i).map(x=>x.trim()).filter(Boolean);
@@ -201,7 +202,7 @@ function card(c){const cls='e-'+(c.estado||'Pendiente').toLowerCase().replace(/ 
   <h4><span class="t">${esc(c.hora)}</span> ${esc(c.cliente||'Sin nombre')}</h4>
   <p>${c.tipo&&c.tipo!=='Instalación'?`<span class="pill p-blue">${esc(c.tipo)}</span> `:''}${esc(c.servicio||'')}</p>
   ${c.tecnicos?`<p>Técnicos: ${esc(c.tecnicos)}</p>`:''}
-  <p>${c.estado&&c.estado!=='Pendiente'?esc(c.estado)+' · ':''}${c.costo&&isAdmin()?money(c.costo):''}${c.ev?.length?' · '+c.ev.length+' foto'+(c.ev.length>1?'s':''):''}${!suc?' · '+esc(c.suc||'Colima'):''}</p>
+  <p>${c.estado&&c.estado!=='Pendiente'?esc(c.estado)+' · ':''}${c.costo&&isAdmin()?money(c.costo):''}${(c.ev?.length||0)+(c.fotos?.length||0)?' · 📷 '+((c.ev?.length||0)+(c.fotos?.length||0)):''}${!suc?' · '+esc(c.suc||'Colima'):''}</p>
   ${c.updatedBy==='excel'?'<div class="by">Desarrollador Antonio M</div>':c.updatedBy?`<div class="by">Modificó: ${esc(nm(c.updatedBy))}, ${esc(ago(c.updatedAt))}</div>`:''}</div>`}
 function rAgenda(){
   const days=[...Array(6)].map((_,i)=>{const d=new Date(week);d.setDate(d.getDate()+i);return d});const end=days[5];
@@ -229,7 +230,7 @@ function nextFolio(){let n=0;for(const c of Object.values(DB.citas)){const m=Str
 const CF=['fecha','hora','tipo','estado','folio','tecnicos','cliente','telefono','domicilio','servicio','costo','anticipo','finiquito','notas'];
 function openCita(id,preset){
   const c=id?DB.citas[id]:{fecha:preset?.f||TODAY,hora:String(preset?.h??9).padStart(2,'0')+':00',estado:'Pendiente',tipo:'Instalación'};if(!c)return;
-  editing=id||null;draftEv=[...(c.ev||[])];
+  editing=id||null;draftEv=[...(c.ev||[])];draftVf=[...(c.fotos||[])];
   if(id){seen[id]=Date.now();store.set('agp-seen2',seen)}
   $('dTitle').textContent=id?(c.cliente||'Cita'):'Nueva cita';
   for(const k of CF)$('f_'+k).value=c[k]??'';
@@ -237,12 +238,15 @@ function openCita(id,preset){
   for(const k of['costo','anticipo','finiquito'])$('f_'+k).closest('label').hidden=!isAdmin();
   $('bSaldo').closest('.mrow').hidden=!isAdmin();
   $('dDel').hidden=!id;$('dDone').hidden=c.estado==='Terminado';
-  calc();links();drawEv();
+  calc();links();drawEv();drawVf();$('vfNota').value='';
   const hs=hList().filter(x=>x.mod==='agenda'&&x.ref===id);
   $('dHist').innerHTML=id?`<h3 class="sub">Historial de esta cita</h3><ul class="log">${hs.map(li).join('')||'<li class="m">Sin cambios.</li>'}</ul>`:'';
   $('dlg').showModal();rAgenda();
 }
 function drawEv(){$('evG').innerHTML=draftEv.map((e,i)=>`<figure><img src="${esc(e.src)}" alt="${esc(e.t)}"><figcaption>${esc(e.t)}</figcaption><button type="button" data-rm="${i}">Quitar</button></figure>`).join('')||'<p class="note" style="margin:0">Aún no hay fotos.</p>'}
+function drawVf(){$('vfG').innerHTML=draftVf.map((e,i)=>`<figure><img src="${esc(e.src)}" alt="${esc(e.t)}"><figcaption><b>${esc(e.t)}</b>${e.nota?' · '+esc(e.nota):''}<br>${esc(nm(e.by))}, ${esc(ago(e.at))}</figcaption>${e.by===me||isAdmin()?`<button type="button" data-rmv="${i}">Quitar</button>`:''}</figure>`).join('')||'<p class="note" style="margin:0">Aún no hay fotos de la visita.</p>'}
+$('vfFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{draftVf.push({t:$('vfTipo').value,nota:$('vfNota').value.trim(),src:await shrink(f),at:Date.now(),by:me})}catch{toast('No se pudo leer una foto')}}drawVf();toast('Fotos agregadas. Toca Guardar para que las vea el equipo.')});
+$('vfG').addEventListener('click',e=>{const b=e.target.closest('[data-rmv]');if(b){draftVf.splice(+b.dataset.rmv,1);drawVf()}});
 $('evFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{draftEv.push({t:$('evTipo').value,src:await shrink(f),at:Date.now(),by:me})}catch{toast('No se pudo leer una foto')}}drawEv()});
 $('evG').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){draftEv.splice(+b.dataset.rm,1);drawEv()}});
 function calc(){const v=k=>+$('f_'+k).value||0,s=v('costo')-v('anticipo')-v('finiquito');$('money').innerHTML=`Pagado: <b>${money(v('anticipo')+v('finiquito'))}</b> de ${money(v('costo'))} · Saldo: <b style="color:${s>0?'var(--hot)':'var(--ok)'}">${money(s)}</b>`}
@@ -260,7 +264,7 @@ $('bSaldo').onclick=()=>{const v=k=>+$('f_'+k).value||0;if(!v('costo')){toast('P
 $('frm').addEventListener('submit',e=>{e.preventDefault();
   const d={};for(const k of CF){let v=$('f_'+k).value.trim();if(['costo','anticipo','finiquito'].includes(k))v=v===''?'':Number(v);d[k]=v}
   if(!d.cliente||!d.fecha||!d.hora){toast('Falta fecha, hora o cliente');return}
-  if(e.submitter?.id==='dDone')d.estado='Terminado';if(!editing&&!d.folio)d.folio=nextFolio();d.ev=draftEv;
+  if(e.submitter?.id==='dDone')d.estado='Terminado';if(!editing&&!d.folio)d.folio=nextFolio();d.ev=draftEv;d.fotos=draftVf;
   const id=put('citas',editing,d,d.cliente);seen[id]=Date.now();store.set('agp-seen2',seen);$('dlg').close();toast(editing?'Cambios guardados':'Cita creada')});
 $('dX').onclick=$('dCancel').onclick=()=>$('dlg').close();
 $('dDel').onclick=()=>{if($('dDel').dataset.s!=='1'){$('dDel').dataset.s='1';$('dDel').textContent='Toca otra vez';setTimeout(()=>{$('dDel').dataset.s='';$('dDel').textContent='Eliminar'},4000);return}$('dDel').dataset.s='';$('dDel').textContent='Eliminar';const c=DB.citas[editing];del('citas',editing,c?.cliente);$('dlg').close();toast('Cita eliminada')};
@@ -325,18 +329,24 @@ $('fTab').addEventListener('click',e=>{const r=e.target.closest('[data-mv]');if(
 /* ===================== COTIZADOR ===================== */
 const CATS=['Inversores','Paneles','Estructura','Material eléctrico','Mano de obra','Adicionales'];
 let czCat='Inversores',cz=null;
-function newCz(){cz={id:null,qty:{},auto:true};$('czGen').checked=false;for(const k of['czNom','czTel','czDir','czN'])$(k).value='';$('czVen').value=me;$('czInfo').textContent=''}
+function newCz(){cz={id:null,qty:{},price:{},extra:[]};$('czGen').checked=false;for(const k of['czNom','czTel','czDir','czN'])$(k).value='';$('czVen').value=me;$('czInfo').textContent=''}
 const prods=()=>Object.entries(DB.prods).map(([id,p])=>({...p,id}));
+const czProds=()=>[...prods(),...(cz?.extra||[]).map(x=>({...x,unidad:'pieza',extra:true}))];
+const czFind=id=>czProds().find(p=>p.id===id);
+const pr=p=>cz.price[p.id]!=null?cz.price[p.id]:p.precio;
 function autoQty(p,n){if(p.unidad==='panel')return n*(p.mult||1);if(p.unidad==='kit')return n?Math.ceil(n/(p.mult||16)):0;return null}
-function czLines(){const n=+$('czN').value||0;return prods().map(p=>{const a=autoQty(p,n);const q=cz.qty[p.id]!=null?cz.qty[p.id]:(a??0);return{id:p.id,nombre:p.nombre,precio:p.precio,cant:+q||0,auto:a!=null&&cz.qty[p.id]==null}}).filter(x=>x.cant>0)}
+function czLines(){const n=+$('czN').value||0;return czProds().map(p=>{const a=autoQty(p,n);const q=cz.qty[p.id]!=null?cz.qty[p.id]:(a??0);return{id:p.id,cat:p.cat,nombre:p.nombre,precio:pr(p),cant:+q||0}}).filter(x=>x.cant>0)}
+function czTabs(){$('czTabs').innerHTML=CATS.map(c=>{const n=czLines().filter(l=>l.cat===c).length;return`<button type="button" data-cat="${c}" aria-pressed="${c===czCat}">${c}${n?` (${n})`:''}</button>`}).join('')}
 function rCz(){
   if(!cz)newCz();
   $('czVen').innerHTML=Object.entries(USERS).map(([k,u])=>`<option value="${k}">${esc(u.n)}</option>`).join('');$('czVen').value=cz.ven||me;
   document.querySelectorAll('.czd').forEach(x=>x.hidden=$('czGen').checked);
-  $('czTabs').innerHTML=CATS.map(c=>{const n=czLines().filter(l=>DB.prods[l.id]?.cat===c).length;return`<button type="button" data-cat="${c}" aria-pressed="${c===czCat}">${c}${n?` (${n})`:''}</button>`}).join('');
+  czTabs();
   const n=+$('czN').value||0;
-  $('czItems').innerHTML=prods().filter(p=>p.cat===czCat).map(p=>{const a=autoQty(p,n);const q=cz.qty[p.id]!=null?cz.qty[p.id]:(a??'');
-    return`<div class="it"><div>${esc(p.nombre)}<small>${money2(p.precio)} ${p.unidad==='panel'?'por panel':p.unidad==='kit'?'por kit de '+(p.mult||16)+' paneles':'por pieza'}</small></div><div><input type="number" min="0" inputmode="numeric" data-q="${esc(p.id)}" value="${esc(q)}" aria-label="Cantidad">${a!=null&&cz.qty[p.id]==null&&n?'<div class="auto">automático</div>':''}</div><div class="n">${money2((+q||0)*p.precio)}</div></div>`}).join('')||'<p class="empty">No hay productos en esta categoría. El administrador los agrega en Productos.</p>';
+  $('czItems').innerHTML=czProds().filter(p=>p.cat===czCat).map(p=>{const a=autoQty(p,n);const q=cz.qty[p.id]!=null?cz.qty[p.id]:(a??'');const changed=cz.price[p.id]!=null&&cz.price[p.id]!==p.precio;
+    return`<div class="it"><div>${esc(p.nombre)}<small>${money2(pr(p))} ${p.unidad==='panel'?'por panel':p.unidad==='kit'?'por kit de '+(p.mult||16)+' paneles':'por pieza'}${changed?` <span class="pill p-amb">precio cambiado (lista ${money2(p.precio)})</span>`:''}${p.extra?' <span class="pill p-blue">agregado</span>':''}</small>
+    <span class="row-act"><button type="button" class="sm" data-pz="${esc(p.id)}">Cambiar precio</button>${p.extra?` <button type="button" class="sm danger" data-rmx="${esc(p.id)}">Quitar</button>`:''}</span></div>
+    <div><input type="number" min="0" inputmode="numeric" data-q="${esc(p.id)}" value="${esc(q)}" aria-label="Cantidad">${a!=null&&cz.qty[p.id]==null&&n?'<div class="auto">automático</div>':''}</div><div class="n">${money2((+q||0)*pr(p))}</div></div>`}).join('')+`<div style="padding:12px 0"><button type="button" class="pri" id="czAdd">+ Agregar otro concepto</button></div>`;
   czSum();
 }
 function czSum(){const ls=czLines(),t=ls.reduce((s,l)=>s+l.precio*l.cant,0);
@@ -344,10 +354,22 @@ function czSum(){const ls=czLines(),t=ls.reduce((s,l)=>s+l.precio*l.cant,0);
   const tel=$('czTel').value.replace(/\D/g,'');$('czWa').innerHTML=tel.length>=10&&!$('czGen').checked?`<a class="wa" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:#1f9d55;color:#fff;font-weight:600;text-decoration:none" href="https://wa.me/${tel.length===10?'52'+tel:tel}?text=${encodeURIComponent('Hola, le comparto su cotización de paneles solares por '+money2(t)+'. Vigencia 15 días hábiles.')}" target="_blank" rel="noopener">Enviar por WhatsApp</a>`:'';
   return t}
 $('czTabs').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(b){czCat=b.dataset.cat;rCz()}});
-$('czItems').addEventListener('input',e=>{const i=e.target.closest('[data-q]');if(!i)return;cz.qty[i.dataset.q]=i.value===''?null:+i.value;if(i.value==='')delete cz.qty[i.dataset.q];const row=i.closest('.it');const p=DB.prods[i.dataset.q];row.querySelector('.n').textContent=money2((+i.value||0)*p.precio);row.querySelector('.auto')?.remove();czSum();
-  $('czTabs').querySelectorAll('button').forEach(b=>{const c=b.dataset.cat,n=czLines().filter(l=>DB.prods[l.id]?.cat===c).length;b.textContent=c+(n?` (${n})`:'')})});
-$('czN').addEventListener('input',rCz);$('czGen').addEventListener('change',rCz);$('czTel').addEventListener('input',czSum);$('czVen').addEventListener('change',()=>cz.ven=$('czVen').value);
-function czData(){const ls=czLines();return{cliente:$('czGen').checked?'Cliente general':$('czNom').value.trim()||'Cliente general',telefono:$('czGen').checked?'':$('czTel').value.trim(),direccion:$('czGen').checked?'':$('czDir').value.trim(),general:$('czGen').checked,vendedor:$('czVen').value,paneles:+$('czN').value||0,items:ls.map(({id,nombre,precio,cant})=>({id,nombre,precio,cant})),total:ls.reduce((s,l)=>s+l.precio*l.cant,0)}}
+$('czItems').addEventListener('input',e=>{const i=e.target.closest('[data-q]');if(!i)return;cz.qty[i.dataset.q]=i.value===''?null:+i.value;if(i.value==='')delete cz.qty[i.dataset.q];const row=i.closest('.it');const p=czFind(i.dataset.q);row.querySelector('.n').textContent=money2((+i.value||0)*pr(p));row.querySelector('.auto')?.remove();czSum();czTabs()});
+$('czItems').addEventListener('click',e=>{
+  const pz=e.target.closest('[data-pz]'),rm=e.target.closest('[data-rmx]');
+  if(rm){cz.extra=cz.extra.filter(x=>x.id!==rm.dataset.rmx);delete cz.qty[rm.dataset.rmx];rCz();return}
+  if(pz){const p=czFind(pz.dataset.pz);
+    openForm('Cambiar precio',[{k:'_i',t:'html',h:`<p style="margin:0">${esc(p.nombre)}</p><p class="note">Precio de lista: <b>${money2(p.precio)}</b>. El cambio solo aplica a esta cotización.${isAdmin()&&!p.extra?' Para cambiarlo siempre, marca la casilla.':''}</p>`},{k:'precio',l:'Precio para esta cotización ($)',t:'number',req:1},...(isAdmin()&&!p.extra?[{k:'base',l:'Cambiar también el precio de lista en la base de productos',t:'check',w:1}]:[])],{precio:pr(p)},
+      o=>{if(o.precio===''||o.precio<0){toast('Precio inválido');return false}
+        if(o.base){put('prods',p.id,{precio:o.precio},p.nombre.slice(0,40));delete cz.price[p.id]}else if(p.extra){const x=cz.extra.find(x=>x.id===p.id);x.precio=o.precio}else cz.price[p.id]=o.precio;
+        rCz();toast('Precio actualizado')});return}
+  if(e.target.closest('#czAdd')){
+    openForm('Agregar otro concepto',[{k:'nombre',l:'Descripción (como aparece en la cotización)',t:'area',req:1},{k:'cat',l:'Pestaña',t:'select',o:CATS},{k:'precio',l:'Precio unitario ($)',t:'number',req:1},{k:'cant',l:'Cantidad',t:'number'},...(isAdmin()?[{k:'base',l:'Guardarlo también en la base de productos para otras cotizaciones',t:'check',w:1}]:[])],{cat:czCat,cant:1},
+      o=>{if(!o.nombre||o.precio===''){toast('Falta descripción o precio');return false}
+        let id;if(o.base){id=put('prods',null,{cat:o.cat,nombre:o.nombre.toUpperCase(),precio:o.precio,unidad:'pieza',mult:0},o.nombre.slice(0,40))}else{id='x'+uid();cz.extra.push({id,cat:o.cat,nombre:o.nombre.toUpperCase(),precio:o.precio})}
+        cz.qty[id]=+o.cant||1;czCat=o.cat;rCz();toast('Concepto agregado')})}
+});
+function czData(){const ls=czLines();return{cliente:$('czGen').checked?'Cliente general':$('czNom').value.trim()||'Cliente general',telefono:$('czGen').checked?'':$('czTel').value.trim(),direccion:$('czGen').checked?'':$('czDir').value.trim(),general:$('czGen').checked,vendedor:$('czVen').value,paneles:+$('czN').value||0,items:ls.map(({id,cat,nombre,precio,cant})=>({id,cat,nombre,precio,cant})),total:ls.reduce((s,l)=>s+l.precio*l.cant,0)}}
 $('czSave').onclick=()=>{const d=czData();if(!d.items.length){toast('Agrega al menos un concepto');return}
   if(!cz.id){let n=0;for(const q of Object.values(DB.cots)){const m=String(q.folio).match(/(\d+)$/);if(m)n=Math.max(n,+m[1])}d.folio='COT-'+String(n+1).padStart(4,'0');d.fecha=TODAY;d.estado='Enviada'}
   cz.id=put('cots',cz.id,d,d.cliente+' '+money(d.total));$('czInfo').textContent='Guardada como '+DB.cots[cz.id].folio+'. Cuando el cliente acepte, márcala como Cerrada en "Cotizaciones guardadas" para que cuente en Ventas.';toast('Cotización guardada')};
@@ -367,7 +389,7 @@ $('bCzList').onclick=()=>{rCzList();$('ldlg').showModal()};$('lX').onclick=()=>$
 $('lTab').addEventListener('change',e=>{const s=e.target.closest('[data-st]');if(!s)return;const q=DB.cots[s.dataset.st];put('cots',s.dataset.st,{estado:s.value,cerradaEn:s.value==='Cerrada'?(q.cerradaEn||TODAY):''},q.cliente+' '+money(q.total));toast(s.value==='Cerrada'?'Venta cerrada: ya cuenta en Ventas y Deudores':'Estado cambiado')});
 $('lTab').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),p=e.target.closest('[data-pv]');
   if(p)sheet('Cotización',cotSheet(DB.cots[p.dataset.pv]));
-  if(o){const q=DB.cots[o.dataset.open];cz={id:o.dataset.open,qty:Object.fromEntries(q.items.map(i=>[i.id,i.cant])),ven:q.vendedor};for(const p of prods())if(!(p.id in cz.qty))cz.qty[p.id]=0;
+  if(o){const q=DB.cots[o.dataset.open];cz={id:o.dataset.open,qty:{},price:{},extra:[],ven:q.vendedor};for(const i of q.items){const p=DB.prods[i.id];if(p){if(i.precio!==p.precio)cz.price[i.id]=i.precio}else cz.extra.push({id:i.id,cat:i.cat||'Adicionales',nombre:i.nombre,precio:i.precio});cz.qty[i.id]=i.cant}for(const p of prods())if(!(p.id in cz.qty))cz.qty[p.id]=0;
     $('czGen').checked=!!q.general;$('czNom').value=q.general?'':q.cliente;$('czTel').value=q.telefono||'';$('czDir').value=q.direccion||'';$('czN').value=q.paneles||'';$('ldlg').close();rCz();$('czInfo').textContent='Editando '+q.folio}});
 function fechaLarga(s){const d=parse(s);return d.getDate()+' de '+MESL[d.getMonth()]+' del '+d.getFullYear()}
 function letras(n){n=Math.floor(n);if(n===0)return'CERO';
