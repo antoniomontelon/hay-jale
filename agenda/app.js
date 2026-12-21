@@ -265,7 +265,7 @@ $('frm').addEventListener('submit',e=>{e.preventDefault();
 $('dX').onclick=$('dCancel').onclick=()=>$('dlg').close();
 $('dDel').onclick=()=>{if($('dDel').dataset.s!=='1'){$('dDel').dataset.s='1';$('dDel').textContent='Toca otra vez';setTimeout(()=>{$('dDel').dataset.s='';$('dDel').textContent='Eliminar'},4000);return}$('dDel').dataset.s='';$('dDel').textContent='Eliminar';const c=DB.citas[editing];del('citas',editing,c?.cliente);$('dlg').close();toast('Cita eliminada')};
 $('dOrden').onclick=()=>{const g=k=>$('f_'+k).value;
-  sheet('Orden de ejecución',`<div class="top"><div><div class="co">SERVICIOS INTEGRALES DE COLIMA</div>Orden de ejecución ${esc(g('folio')||'(sin folio)')}</div><div style="text-align:right">Emitida: ${esc(fmtD(TODAY))}<br>Por: ${esc(USERS[me].n)}</div></div>
+  sheet('Orden de ejecución',`<div class="top"><div><div class="co"><img src="logo.png" alt="SICOL"></div><b>SERVICIOS INTEGRALES DE COLIMA</b><br>Orden de ejecución ${esc(g('folio')||'(sin folio)')}</div><div style="text-align:right">Emitida: ${esc(fmtD(TODAY))}<br>Por: ${esc(USERS[me].n)}</div></div>
   <table><tr><th>Cliente</th><td>${esc(g('cliente'))}</td><th>Teléfono</th><td>${esc(g('telefono'))}</td></tr><tr><th>Domicilio</th><td colspan="3">${esc(g('domicilio'))}</td></tr>
   <tr><th>Fecha</th><td>${esc(fmtD(g('fecha')))} ${esc(g('hora'))}</td><th>Técnicos</th><td>${esc(g('tecnicos'))}</td></tr><tr><th>Trabajo</th><td colspan="3">${esc(g('tipo'))}: ${esc(g('servicio'))}</td></tr><tr><th>Notas / material</th><td colspan="3">${esc(g('notas'))}</td></tr></table>
   <h3 style="margin-top:14px;font-size:14px">Evidencias del levantamiento</h3>${draftEv.length?`<div class="ph">${draftEv.map(e=>`<figure style="margin:0"><img src="${esc(e.src)}" alt=""><figcaption style="font-size:11px">${esc(e.t)}</figcaption></figure>`).join('')}</div>`:'<p>Sin fotos.</p>'}
@@ -353,7 +353,7 @@ $('czSave').onclick=()=>{const d=czData();if(!d.items.length){toast('Agrega al m
   cz.id=put('cots',cz.id,d,d.cliente+' '+money(d.total));$('czInfo').textContent='Guardada como '+DB.cots[cz.id].folio+'. Cuando el cliente acepte, márcala como Cerrada en "Cotizaciones guardadas" para que cuente en Ventas.';toast('Cotización guardada')};
 $('bCzNew').onclick=()=>{newCz();rCz()};
 function cotSheet(q){const words=letras(q.total);
-  return`<div class="top"><div><div class="co">SERVICIOS INTEGRALES DE COLIMA</div><div style="font-size:11px">Datos fiscales y correo se configuran en la versión final</div></div><div style="text-align:right">COLIMA, COL. A ${esc(fechaLarga(q.fecha||TODAY).toUpperCase())}<br>${esc(q.folio||'')}</div></div>
+  return`<div class="top"><div><div class="co"><img src="logo.png" alt="SICOL"></div><b>SERVICIOS INTEGRALES DE COLIMA</b><br><div style="font-size:11px">Datos fiscales y correo se configuran en la versión final</div></div><div style="text-align:right">COLIMA, COL. A ${esc(fechaLarga(q.fecha||TODAY).toUpperCase())}<br>${esc(q.folio||'')}</div></div>
   ${q.general?'<p><b>Cliente:</b> Cliente general</p>':`<p><b>Cliente:</b> ${esc(q.cliente)}${q.telefono?' · Tel. '+esc(q.telefono):''}${q.direccion?'<br><b>Dirección:</b> '+esc(q.direccion):''}</p>`}
   <h2>COTIZACIÓN DE PANELES SOLARES</h2>
   <table><thead><tr><th>CONCEPTO</th><th class="n">PRECIO</th><th class="n">CANTIDAD</th><th class="n">IMPORTE</th></tr></thead><tbody>${q.items.map(i=>`<tr><td>${esc(i.nombre)}</td><td class="n">${money2(i.precio)}</td><td class="n">${i.cant}</td><td class="n">${money2(i.precio*i.cant)}</td></tr>`).join('')}</tbody></table>
