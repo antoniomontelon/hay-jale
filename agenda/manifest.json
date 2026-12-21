@@ -1,6 +1,6 @@
 {
-  "name": "Agenda de paneles (demo)",
-  "short_name": "Agenda",
+  "name": "Sistema de paneles (demo)",
+  "short_name": "Paneles",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#1240e0",
