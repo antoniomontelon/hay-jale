@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agenda de paneles (demo)</title>
+<meta name="theme-color" content="#1240e0">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mut:light-dark(#5b6275,#9aa3bb);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d6dcf0,#252d48);--blue:#1240e0;--blue2:light-dark(#1240e0,#7d9bff);--lunch:light-dark(#fff6c2,#3a3410);--hot:#e8452c;--ok:light-dark(#0f7a3d,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.05}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;padding:0 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+header{background:var(--blue);color:#fff;padding:14px 16px}
+.hw{max-width:1400px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+header h1{font-size:clamp(24px,4vw,36px);flex:1 1 auto}
+header .who{font-size:13px;opacity:.9}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+header .pri{background:#fff;color:var(--blue);border-color:#fff}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--hot);color:#fff;font-size:12px;font-weight:600;margin-left:6px}
+.bar{max-width:1400px;margin:auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar h2{font-size:22px;margin-right:auto}
+.bar input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--bg);width:220px;max-width:100%}
+.stats{max-width:1400px;margin:auto;padding:0 16px 10px;display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--mut);font-size:14px}
+.stats b{color:var(--ink);font-family:"Space Grotesk";font-size:18px}
+.scroll{overflow-x:auto}
+.wrap{max-width:1400px;margin:auto;padding:0 16px 40px}
+.grid{display:grid;grid-template-columns:64px repeat(6,minmax(190px,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:1200px}
+.grid>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px}
+.dh{background:var(--zone);font-weight:600;position:sticky;top:0}
+.dh small{display:block;color:var(--mut);font-weight:400}
+.dh.today{background:var(--blue);color:#fff}.dh.today small{color:#dfe6ff}
+.hr{font-family:"Space Grotesk";font-weight:600;color:var(--mut);font-size:14px;background:var(--zone)}
+.slot{min-height:64px;display:flex;flex-direction:column;gap:6px}
+.slot.lunch{background:var(--lunch);font-size:12px;color:var(--mut);justify-content:center;text-align:center}
+.slot.over{background:var(--zone);outline:2px dashed var(--blue2);outline-offset:-4px}
+.slot .add{min-height:28px;border:1px dashed transparent;background:none;color:var(--mut);font-size:13px;padding:0;margin-top:auto}
+.slot:hover .add{border-color:var(--line)}
+.card{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:7px 9px;background:var(--bg);cursor:grab;font-size:13px;position:relative}
+.card h3{font-size:14px;font-family:Inter;font-weight:600;line-height:1.25}
+.card p{margin:2px 0 0;color:var(--mut)}
+.card .t{font-family:"Space Grotesk";font-weight:700;color:var(--blue2)}
+.card .by{font-size:12px;margin-top:4px;color:var(--mut)}
+.card.fresh{border-color:var(--hot);box-shadow:0 0 0 2px color-mix(in srgb,var(--hot) 35%,transparent)}
+.card.fresh::after{content:"Cambio nuevo";position:absolute;top:-9px;right:8px;background:var(--hot);color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px}
+.card.e-terminado{border-left-color:var(--ok);opacity:.8}
+.card.e-cancelado{border-left-color:var(--mut);opacity:.55;text-decoration:line-through}
+.card.e-en-proceso{border-left-color:#f0a400}
+.card.hide{display:none}
+.note{color:var(--mut);font-size:13px;margin:10px 0 0}
+dialog{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,10,30,.5)}
+.dlg-h{background:var(--blue);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px}
+.dlg-h h2{font-size:22px;flex:1}
+.dlg-h button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.dlg-b{padding:16px 18px;overflow:auto;max-height:calc(92vh - 140px)}
+form .f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+label.w{grid-column:1/-1}
+label input,label select,label textarea{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);font-size:16px;color:var(--ink)}
+.money{grid-column:1/-1;background:var(--zone);border-radius:8px;padding:10px 12px;font-size:14px}
+.money b{font-family:"Space Grotesk";font-size:18px}
+.dlg-f{padding:12px 18px;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line)}
+.dlg-f .sp{flex:1}
+.danger{color:var(--hot);border-color:var(--hot)}
+.log{list-style:none;padding:0;margin:0}
+.log li{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.log li .m{color:var(--mut);font-size:12px}
+.log .ch{margin:4px 0 0;padding-left:16px;color:var(--mut);font-size:13px}
+.log .ch s{color:var(--hot)}
+.log .ch ins{text-decoration:none;color:var(--ok);font-weight:600}
+.log li.new{background:color-mix(in srgb,var(--hot) 8%,transparent)}
+.log button.lk{min-height:0;border:0;padding:0;background:none;color:var(--blue2);text-decoration:underline;font-weight:600}
+h3.sub{font-size:16px;margin:18px 0 6px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:92vw;display:none;z-index:9}
+#status{font-size:13px;color:var(--mut)}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.bar select{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)}
+.lst{display:grid;gap:14px}
+.lst section{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lst section>h3{background:var(--zone);padding:10px 12px;font-size:17px;display:flex;gap:8px;align-items:center}
+.lst section>h3.today{background:var(--blue);color:#fff}
+.lst section>h3 small{font-family:Inter;font-weight:400;font-size:13px;opacity:.8;margin-right:auto}
+.lst section>h3 button{min-height:36px;font-size:14px;background:var(--bg);color:var(--ink)}
+.lst .cs{padding:10px;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.lst .empty{color:var(--mut);font-size:14px;padding:4px 2px}
+.links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.links a{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);color:var(--blue2);font-weight:600;text-decoration:none}
+.links a.wa{background:#1f9d55;border-color:#1f9d55;color:#fff}
+.warn{grid-column:1/-1;background:color-mix(in srgb,var(--hot) 12%,transparent);border-left:4px solid var(--hot);padding:8px 12px;border-radius:6px;font-size:14px}
+.mrow{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mrow .money{flex:1 1 260px}
+@media(max-width:600px){form .f{grid-template-columns:minmax(0,1fr)}.bar input{width:100%}}
+.demo{background:#f7c600;color:#1b1600;padding:10px 16px;font-size:14px}
+.demo .hw{gap:8px 14px}
+.demo select{min-height:40px;border-radius:8px;border:1px solid #8a7300;background:#fff;color:#1b1600;padding:0 8px}
+.demo button{min-height:40px;background:#fff;color:#1b1600;border-color:#8a7300}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="demo"><div class="hw"><span style="flex:1 1 260px"><b>Demostración con clientes ficticios.</b> Los cambios solo se guardan en este dispositivo. Prueba cambiar de usuario para ver cómo se marca quién modificó cada cita.</span>
+<label style="flex-direction:row;align-items:center;gap:6px;color:inherit;font-size:14px">Estás usando como<select id="asUser"></select></label><button type="button" id="bReset">Reiniciar demo</button></div></div>
+<header><div class="hw">
+  <h1>Agenda de paneles</h1>
+  <span class="who" id="who">Conectando…</span>
+  <button id="bHist" type="button">Historial de cambios<span class="badge" id="nHist" hidden>0</span></button>
+  <button id="bNew" class="pri" type="button">+ Nueva cita</button>
+</div></header>
+
+<div class="bar">
+  <h2 id="wk">Semana</h2>
+  <button id="bPrev" type="button" aria-label="Semana anterior">‹ Anterior</button>
+  <button id="bToday" type="button">Esta semana</button>
+  <button id="bNext" type="button" aria-label="Semana siguiente">Siguiente ›</button>
+  <input id="q" type="search" placeholder="Buscar cliente, folio, teléfono…" aria-label="Buscar">
+  <select id="fTec" aria-label="Filtrar por técnico"><option value="">Todos los técnicos</option></select>
+  <span class="seg" role="group" aria-label="Vista"><button type="button" id="vWeek">Semana</button><button type="button" id="vList">Lista</button></span>
+</div>
+<div class="stats" id="stats"></div>
+
+<div class="wrap">
+  <div class="scroll" id="gwrap"><div class="grid" id="grid"></div></div>
+  <div class="lst" id="lst" hidden></div>
+  <p class="note">Arrastra una cita a otro día u hora para moverla. Toca una cita para ver o cambiar sus datos. Los cambios de otras personas aparecen en vivo y se marcan como <b style="color:var(--hot)">Cambio nuevo</b> hasta que los abres. <span id="status"></span></p>
+</div>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <div class="dlg-h"><h2 id="dTitle">Cita</h2><button type="button" id="dX" aria-label="Cerrar">Cerrar</button></div>
+    <div class="dlg-b">
+      <div class="f">
+        <div class="warn" id="warn" hidden></div>
+        <label>Fecha<input id="f_fecha" type="date" required></label>
+        <label>Hora<input id="f_hora" type="time" required step="900"></label>
+        <label>Folio<input id="f_folio" placeholder="Se asigna solo"></label>
+        <label>Estado<select id="f_estado"><option>Pendiente</option><option>En proceso</option><option>Terminado</option><option>Cancelado</option></select></label>
+        <label class="w">Nombre del cliente<input id="f_cliente" required></label>
+        <label>Teléfono<input id="f_telefono" type="tel"></label>
+        <label>Técnicos<input id="f_tecnicos" list="dl_tec" placeholder="Ej. Josue / Sergio"></label>
+        <label class="w">Domicilio<input id="f_domicilio"></label>
+        <div class="links" id="links"></div>
+        <label class="w">Servicio a realizar<input id="f_servicio" list="dl_serv" placeholder="Ej. Instalación de 8 paneles con inversor 5 kW"></label>
+        <label>Costo del proyecto ($)<input id="f_costo" type="number" min="0" step="1" inputmode="decimal"></label>
+        <label>Anticipo ($)<input id="f_anticipo" type="number" min="0" step="1" inputmode="decimal"></label>
+        <label>Finiquito ($)<input id="f_finiquito" type="number" min="0" step="1" inputmode="decimal"></label>
+        <div class="mrow"><div class="money" id="money"></div><button type="button" id="bSaldo">Liquidar saldo</button></div>
+        <label class="w">Notas<textarea id="f_notas" rows="2"></textarea></label>
+      </div>
+      <div id="dHist"></div>
+      <datalist id="dl_tec"></datalist><datalist id="dl_serv"></datalist>
+    </div>
+    <div class="dlg-f">
+      <button type="button" id="dDel" class="danger">Eliminar</button>
+      <span class="sp"></span>
+      <button type="button" id="dCancel">Cancelar</button>
+      <button type="button" id="dDone">Guardar como terminada</button>
+      <button type="submit" class="pri" id="dSave">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="hdlg">
+  <div class="dlg-h"><h2>Historial de cambios</h2><button type="button" id="hX">Cerrar</button></div>
+  <div class="dlg-b"><ul class="log" id="hList"></ul></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const HORAS=[8,9,10,11,12,13,14,15,16,17,18];
+const LUNCH=14;
+const FIELDS=[['fecha','Fecha'],['hora','Hora'],['folio','Folio'],['estado','Estado'],['cliente','Cliente'],['telefono','Teléfono'],['tecnicos','Técnicos'],['domicilio','Domicilio'],['servicio','Servicio'],['costo','Costo'],['anticipo','Anticipo'],['finiquito','Finiquito'],['notas','Notas']];
+const NUM=new Set(['costo','anticipo','finiquito']);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const fmtD=s=>{if(!s)return'';const d=parse(s);return DIAS[d.getDay()]+' '+d.getDate()+' '+MES[d.getMonth()]};
+const money=n=>(n===''||n==null||isNaN(n))?'—':'$'+Number(n).toLocaleString('es-MX',{maximumFractionDigits:2});
+const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return'hace un momento';if(s<3600)return'hace '+Math.floor(s/60)+' min';if(s<86400)return'hace '+Math.floor(s/3600)+' h';const d=new Date(t);return d.getDate()+' '+MES[d.getMonth()]+' '+d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+let week=monday(new Date());
+let db=null,user=null,me=null,canWrite=true;
+const citas=new Map();let hist=[];let loaded=false;
+const names={excel:'Desarrollador Antonio M'};
+let seen=store.get('agp-seen',{});let histSeen=store.get('agp-hseen',0);
+let editing=null;
+let view=store.get('agp-view',innerWidth<700?'list':'week');
+const splitT=s=>String(s||'').split(/\s*(?:\/|,|\sy\s)\s*/i).map(x=>x.trim()).filter(Boolean);
+function techs(){const m=new Map();for(const c of citas.values())for(const t of splitT(c.tecnicos)){const k=t.toLowerCase();if(!m.has(k))m.set(k,t)}return[...m.values()].sort((a,b)=>a.localeCompare(b))}
+function nextFolio(){let n=0;for(const c of citas.values()){const m=String(c.folio||'').match(/(\d+)\s*$/);if(m)n=Math.max(n,+m[1])}return'F-'+String(n+1).padStart(4,'0')}
+function links(){
+  const tel=$('f_telefono').value.replace(/\D/g,'');const dom=$('f_domicilio').value.trim();let h='';
+  if(tel.length>=10){const wa=tel.length===10?'52'+tel:tel;const msg=encodeURIComponent('Hola '+($('f_cliente').value.trim().split(' ')[0]||'')+', le confirmamos su cita de '+($('f_servicio').value.trim()||'servicio')+' el '+fmtD($('f_fecha').value)+' a las '+$('f_hora').value+'.');
+    h+=`<a class="wa" href="https://wa.me/${wa}?text=${msg}" target="_blank" rel="noopener">Confirmar por WhatsApp</a><span>Llamar: ${esc($('f_telefono').value)}</span>`}
+  if(dom)h+=`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dom)}" target="_blank" rel="noopener">Ver en Google Maps</a>`;
+  $('links').innerHTML=h;$('links').hidden=!h;
+  const f=$('f_fecha').value,hr=parseInt($('f_hora').value);
+  const other=[...citas.values()].filter(c=>c.id!==editing&&c.fecha===f&&parseInt(c.hora)===hr&&c.estado!=='Cancelado');
+  $('warn').hidden=!other.length;$('warn').textContent=other.length?'Ojo: a esa hora ya hay '+other.map(c=>(c.cliente||'otra cita')+(c.tecnicos?' ('+c.tecnicos+')':'')).join(', ')+'.':'';
+  if(hr===LUNCH){$('warn').hidden=false;$('warn').textContent=($('warn').textContent+' Es la hora de comida del personal operativo.').trim()}
+}
+
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',4500)}
+const nm=id=>names[id]||(id===me?'Tú':'Alguien del equipo');
+async function resolveNames(ids){if(!user)return;const need=[...new Set(ids)].filter(i=>i&&!names[i]&&i!=='excel');if(!need.length)return;try{const ps=await user.profiles(need);for(const i of need)if(ps?.[i]?.name)names[i]=ps[i].name}catch{}}
+
+function isFresh(c){return c.updatedBy&&c.updatedBy!==me&&c.updatedAt>(seen[c.id]||0)&&loaded}
+
+function render(){
+  const days=[...Array(6)].map((_,i)=>{const d=new Date(week);d.setDate(d.getDate()+i);return d});
+  const end=days[5];
+  $('wk').textContent='Semana del '+days[0].getDate()+' '+MES[days[0].getMonth()]+' al '+end.getDate()+' '+MES[end.getMonth()]+' '+end.getFullYear();
+  const today=ymd(new Date());
+  const q=$('q').value.trim().toLowerCase();
+  const inWeek=[...citas.values()].filter(c=>days.some(d=>ymd(d)===c.fecha));
+  let h='<div class="dh"></div>'+days.map(d=>`<div class="dh${ymd(d)===today?' today':''}">${DIAS[d.getDay()]}<small>${d.getDate()} ${MES[d.getMonth()]}</small></div>`).join('');
+  for(const hr of HORAS){
+    h+=`<div class="hr">${String(hr).padStart(2,'0')}:00</div>`;
+    for(const d of days){
+      const f=ymd(d);
+      const list=inWeek.filter(c=>c.fecha===f&&Math.min(18,Math.max(8,parseInt(c.hora)||8))===hr).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
+      if(hr===LUNCH&&!list.length){h+=`<div class="slot lunch">Hora de comida del personal operativo</div>`;continue}
+      h+=`<div class="slot${hr===LUNCH?' lunch':''}" data-f="${f}" data-h="${hr}">${list.map(card).join('')}${canWrite?`<button type="button" class="add" data-f="${f}" data-h="${hr}" aria-label="Nueva cita ${DIAS[d.getDay()]} ${hr}:00">+</button>`:''}</div>`;
+    }
+  }
+  const list=view==='list';
+  $('gwrap').hidden=list;$('lst').hidden=!list;$('vWeek').setAttribute('aria-pressed',!list);$('vList').setAttribute('aria-pressed',list);
+  if(list){
+    $('lst').innerHTML=days.map(d=>{const f=ymd(d);const cs=inWeek.filter(c=>c.fecha===f).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
+      return `<section><h3 class="${f===today?'today':''}">${DIAS[d.getDay()]}<small>${d.getDate()} ${MES[d.getMonth()]}</small>${canWrite?`<button type="button" class="add" data-f="${f}" data-h="9">+ Cita</button>`:''}</h3><div class="cs">${cs.map(card).join('')||'<div class="empty">Sin citas</div>'}</div></section>`}).join('');
+  }else $('grid').innerHTML=h;
+  const tec=$('fTec').value.toLowerCase();
+  const all=techs();const cur=$('fTec').value;
+  $('fTec').innerHTML='<option value="">Todos los técnicos</option>'+all.map(t=>`<option${t===cur?' selected':''}>${esc(t)}</option>`).join('');
+  $('dl_tec').innerHTML=[...new Set([...citas.values()].map(c=>c.tecnicos).filter(Boolean).concat(all))].map(t=>`<option value="${esc(t)}">`).join('');
+  $('dl_serv').innerHTML=[...new Set([...citas.values()].map(c=>c.servicio).filter(Boolean))].map(t=>`<option value="${esc(t)}">`).join('');
+  if(q||tec)for(const el of document.querySelectorAll('.card')){const c=citas.get(el.dataset.id);const txt=FIELDS.map(([k])=>c[k]).join(' ').toLowerCase();el.classList.toggle('hide',!txt.includes(q)||(tec&&!splitT(c.tecnicos).map(x=>x.toLowerCase()).includes(tec)))}
+  const act=inWeek.filter(c=>c.estado!=='Cancelado');
+  const tot=act.reduce((s,c)=>s+(+c.costo||0),0),cob=act.reduce((s,c)=>s+(+c.anticipo||0)+(+c.finiquito||0),0);
+  $('stats').innerHTML=`<span><b>${act.length}</b> citas esta semana</span><span><b>${money(tot)}</b> en proyectos</span><span><b>${money(cob)}</b> cobrado</span><span><b>${act.filter(c=>c.estado==='Terminado').length}</b> terminadas</span>`;
+  const n=hist.filter(x=>x.by!==me&&x.at>histSeen).length;
+  $('nHist').hidden=!n;$('nHist').textContent=n;
+}
+function card(c){
+  const cls='e-'+(c.estado||'Pendiente').toLowerCase().replace(/ /g,'-');
+  return `<div class="card ${cls}${isFresh(c)?' fresh':''}" tabindex="0" draggable="${canWrite}" data-id="${esc(c.id)}">
+    <h3><span class="t">${esc(c.hora)}</span> ${esc(c.cliente||'Sin nombre')}</h3>
+    ${c.servicio?`<p>${esc(c.servicio)}</p>`:''}
+    ${c.tecnicos?`<p>Técnicos: ${esc(c.tecnicos)}</p>`:''}
+    <p>${c.estado&&c.estado!=='Pendiente'?esc(c.estado)+' · ':''}${c.costo?money(c.costo):''}</p>
+    ${c.updatedBy==='excel'?`<div class="by">Desarrollador Antonio M</div>`:c.updatedBy?`<div class="by">Modificó: ${esc(nm(c.updatedBy))}, ${esc(ago(c.updatedAt))}</div>`:''}
+  </div>`;
+}
+
+function openCita(id,preset){
+  const c=id?citas.get(id):{fecha:preset?.f||ymd(new Date()),hora:preset?.h!=null?String(preset.h).padStart(2,'0')+':00':'09:00',estado:'Pendiente'};
+  if(!c)return;
+  editing=id||null;
+  if(id){seen[id]=Date.now();store.set('agp-seen',seen)}
+  $('dTitle').textContent=id?(c.cliente||'Cita'):'Nueva cita';
+  for(const[k]of FIELDS)$('f_'+k).value=c[k]??(k==='estado'?'Pendiente':'');
+  $('dDel').hidden=!id||!canWrite;$('dSave').hidden=!canWrite;$('dDone').hidden=!canWrite||c.estado==='Terminado';$('bSaldo').hidden=!canWrite;
+  calc();links();
+  const hs=id?hist.filter(x=>x.citaId===id):[];
+  $('dHist').innerHTML=id?`<h3 class="sub">Historial de esta cita</h3>${c.createdBy==='excel'?`<p class="note">Desarrollador Antonio M</p>`:c.createdBy?`<p class="note">Creada por ${esc(nm(c.createdBy))}, ${esc(ago(c.createdAt||c.updatedAt))}</p>`:''}<ul class="log">${hs.map(li).join('')||'<li class="m">Sin cambios registrados todavía.</li>'}</ul>`:'';
+  $('dlg').showModal();render();
+}
+function calc(){
+  const v=k=>+$('f_'+k).value||0;const s=v('costo')-v('anticipo')-v('finiquito');
+  $('money').innerHTML=`Pagado: <b>${money(v('anticipo')+v('finiquito'))}</b> de ${money(v('costo'))} · Saldo pendiente: <b style="color:${s>0?'var(--hot)':'var(--ok)'}">${money(s)}</b>`;
+}
+function li(x){
+  const what=x.accion==='crear'?'creó la cita':x.accion==='borrar'?'eliminó la cita':x.accion==='mover'?'movió la cita':'modificó la cita';
+  return `<li class="${x.by!==me&&x.at>histSeen?'new':''}"><b>${esc(nm(x.by))}</b> ${what} <button type="button" class="lk" data-open="${esc(x.citaId)}">${esc(x.cliente||'')}</button>
+  <div class="m">${esc(ago(x.at))}</div>
+  ${x.cambios?.length?`<ul class="ch">${x.cambios.map(c=>`<li>${esc(c.campo)}: ${c.antes!==''&&c.antes!=null?`<s>${esc(c.antes)}</s> → `:''}<ins>${esc(c.despues===''?'(vacío)':c.despues)}</ins></li>`).join('')}</ul>`:''}</li>`;
+}
+function diff(a,b){
+  const out=[];for(const[k,l]of FIELDS){const x=a?.[k]??'',y=b[k]??'';if(String(x)!==String(y))out.push({campo:l,antes:NUM.has(k)&&x!==''?money(x):k==='fecha'&&x?fmtD(x):String(x),despues:NUM.has(k)&&y!==''?money(y):k==='fecha'&&y?fmtD(y):String(y)})}
+  return out;
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+async function save(id,data,accion){
+  if(!db){toast('No hay conexión con la base de datos. No se guardó.');return false}
+  const prev=id?citas.get(id):null;const now=Date.now();
+  const rec={...(prev||{}),...data,updatedBy:me,updatedAt:now};delete rec.id;
+  if(!prev){rec.createdBy=me;rec.createdAt=now}
+  const cid=id||uid();
+  const cambios=diff(prev,rec);
+  if(prev&&!cambios.length)return true;
+  try{
+    await db.doc('citas/'+cid).set(rec);
+    await db.doc('historial/'+uid()).set({citaId:cid,cliente:rec.cliente||'',by:me,at:now,accion:accion||(prev?'editar':'crear'),cambios:prev?cambios:[]});
+    seen[cid]=now;store.set('agp-seen',seen);return true;
+  }catch(e){toast('No se pudo guardar: '+(e?.message||'sin permiso'));return false}
+}
+
+$('frm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const data={};for(const[k]of FIELDS){let v=$('f_'+k).value.trim();if(NUM.has(k))v=v===''?'':Number(v);data[k]=v}
+  if(!data.cliente||!data.fecha||!data.hora){toast('Falta fecha, hora o nombre del cliente');return}
+  if(e.submitter?.id==='dDone')data.estado='Terminado';
+  if(!editing&&!data.folio)data.folio=nextFolio();
+  $('dSave').disabled=true;
+  const ok=await save(editing,data);
+  $('dSave').disabled=false;
+  if(ok){$('dlg').close();toast(editing?'Cambios guardados. El equipo ya los ve.':'Cita creada.')}
+});
+for(const k of['costo','anticipo','finiquito'])$('f_'+k).addEventListener('input',calc);
+for(const k of['telefono','domicilio','fecha','hora','cliente','servicio'])$('f_'+k).addEventListener('input',links);
+$('dDone').type='submit';
+$('bSaldo').onclick=()=>{const v=k=>+$('f_'+k).value||0;if(!v('costo')){toast('Primero escribe el costo del proyecto');return}$('f_finiquito').value=Math.max(0,v('costo')-v('anticipo'));calc()};
+$('vWeek').onclick=()=>{view='week';store.set('agp-view',view);render()};
+$('vList').onclick=()=>{view='list';store.set('agp-view',view);render()};
+$('fTec').addEventListener('change',render);
+$('dX').onclick=$('dCancel').onclick=()=>$('dlg').close();
+$('dDel').onclick=async()=>{
+  if($('dDel').dataset.sure!=='1'){$('dDel').dataset.sure='1';$('dDel').textContent='Toca otra vez para confirmar';setTimeout(()=>{$('dDel').dataset.sure='';$('dDel').textContent='Eliminar'},4000);return}
+  const c=citas.get(editing);if(!c||!db)return;
+  try{await db.doc('citas/'+editing).delete();await db.doc('historial/'+uid()).set({citaId:editing,cliente:c.cliente||'',by:me,at:Date.now(),accion:'borrar',cambios:[]});$('dlg').close();toast('Cita eliminada')}catch(e){toast('No se pudo eliminar')}
+  $('dDel').dataset.sure='';$('dDel').textContent='Eliminar';
+};
+$('bNew').onclick=()=>openCita(null,{f:ymd(new Date()<week?week:new Date()>=new Date(week.getFullYear(),week.getMonth(),week.getDate()+6)?week:new Date())});
+$('bPrev').onclick=()=>{week.setDate(week.getDate()-7);render()};
+$('bNext').onclick=()=>{week.setDate(week.getDate()+7);render()};
+$('bToday').onclick=()=>{week=monday(new Date());render()};
+$('q').addEventListener('input',render);
+$('bHist').onclick=()=>{$('hList').innerHTML=hist.map(li).join('')||'<li>Aún no hay cambios.</li>';$('hdlg').showModal();histSeen=Date.now();store.set('agp-hseen',histSeen);render()};
+$('hX').onclick=()=>$('hdlg').close();
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(o){const id=o.dataset.open;if(citas.has(id)){$('hdlg').close();const c=citas.get(id);week=monday(parse(c.fecha));openCita(id)}else toast('Esa cita ya no existe');return}
+  const a=e.target.closest('.add');if(a){openCita(null,{f:a.dataset.f,h:+a.dataset.h});return}
+  const c=e.target.closest('.card');if(c)openCita(c.dataset.id);
+});
+document.addEventListener('keydown',e=>{const c=e.target.closest?.('.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCita(c.dataset.id)}});
+let drag=null;
+document.addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(c){drag=c.dataset.id;e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}});
+document.addEventListener('dragover',e=>{const s=e.target.closest('.slot[data-f]');if(s&&drag){e.preventDefault();document.querySelectorAll('.over').forEach(x=>x!==s&&x.classList.remove('over'));s.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const s=e.target.closest('.slot');if(s&&!s.contains(e.relatedTarget))s.classList.remove('over')});
+document.addEventListener('drop',async e=>{
+  const s=e.target.closest('.slot[data-f]');if(!s||!drag)return;e.preventDefault();s.classList.remove('over');
+  const c=citas.get(drag);const id=drag;drag=null;if(!c)return;
+  const h=+s.dataset.h;const cur=parseInt(c.hora);
+  const hora=cur===h?c.hora:String(h).padStart(2,'0')+':'+((c.hora||'').split(':')[1]||'00');
+  if(c.fecha===s.dataset.f&&hora===c.hora)return;
+  if(await save(id,{fecha:s.dataset.f,hora},'mover'))toast('Cita movida a '+fmtD(s.dataset.f)+' '+hora);
+});
+document.addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+setInterval(render,60000);
+render();
+
+
+const USERS={'u-antonio':'Antonio M (administrador)','u-sergio':'Sergio','u-josue':'Josué','u-ferchi':'Ferchi'};
+Object.assign(names,USERS);
+const KEY='agp-demo-v1';
+function sample(){
+  const d=n=>{const x=new Date(week0);x.setDate(x.getDate()+n);return ymd(x)};
+  const week0=monday(new Date());const t=Date.now();
+  const C=[
+   ['c1',0,'09:00','F-0001','Laura Méndez Torres','312 555 0101','Av. Las Palmas #120, Col. Centro','Instalación de 6 paneles con inversor 4 kW',52000,26000,'','Josue / Sergio','Terminado','u-sergio',5],
+   ['c2',0,'12:00','F-0002','Ricardo Ochoa','314 555 0102','Calle Roble #45, Fracc. Las Flores','Revisión y limpieza de 10 paneles',2500,'','','Ferchi','Pendiente','u-antonio',300],
+   ['c3',1,'09:00','F-0003','Familia Robles Cárdenas','312 555 0103','Paseo del Mar #8, Manzanillo','Instalación de 8 paneles con inversor 5 kW',65000,30000,'','Josue / Sergio / Ferchi','En proceso','u-josue',40],
+   ['c4',1,'16:00','F-0004','Ferretería El Clavo','312 555 0104','Blvd. Camino Real #900','Cotización en sitio para 20 paneles','', '','','Sergio','Pendiente','u-antonio',600],
+   ['c5',2,'10:00','F-0005','Martha Gutiérrez','341 555 0105','Calle Cedro #33, Col. Jardines','Instalación de 4 paneles con inversor 3 kW',38000,20000,'','Josue / Ferchi','Pendiente','u-antonio',1200],
+   ['c6',3,'09:00','F-0006','Jorge Villaseñor','312 555 0106','Priv. Los Pinos #7','Ampliación: 4 paneles adicionales',24500,10000,'','Sergio / Ferchi','Pendiente','u-ferchi',90],
+   ['c7',4,'11:00','F-0007','Clínica Dental Sonrisa','314 555 0107','Av. Tecnológico #210','Instalación de 12 paneles con inversor 8 kW',98000,50000,'','Josue / Sergio / Ferchi','Pendiente','u-antonio',2000],
+   ['c8',5,'10:00','F-0008','Ana Paula Ríos','312 555 0108','Calle Sauce #15, Villa de Álvarez','Mantenimiento de inversor','1800','','','Josue','Pendiente','u-josue',20]];
+  const citas={},historial={};
+  for(const[id,dd,hora,folio,cliente,telefono,domicilio,servicio,costo,anticipo,finiquito,tecnicos,estado,by,mins]of C){
+    const at=t-mins*60000;
+    citas[id]={fecha:d(dd),hora,folio,cliente,telefono,domicilio,servicio,costo:costo===''?'':+costo,anticipo,finiquito,tecnicos,estado,notas:'',createdBy:'u-antonio',createdAt:at-86400000,updatedBy:by,updatedAt:at};
+    historial['h0'+id]={citaId:id,cliente,by:'u-antonio',at:at-86400000,accion:'crear',cambios:[]};
+  }
+  historial.hm1={citaId:'c1',cliente:'Laura Méndez Torres',by:'u-sergio',at:t-5*60000,accion:'editar',cambios:[{campo:'Estado',antes:'En proceso',despues:'Terminado'}]};
+  historial.hm2={citaId:'c3',cliente:'Familia Robles Cárdenas',by:'u-josue',at:t-40*60000,accion:'mover',cambios:[{campo:'Hora',antes:'11:00',despues:'09:00'}]};
+  historial.hm3={citaId:'c6',cliente:'Jorge Villaseñor',by:'u-ferchi',at:t-90*60000,accion:'editar',cambios:[{campo:'Anticipo',antes:'',despues:'$10,000'}]};
+  historial.hm4={citaId:'c8',cliente:'Ana Paula Ríos',by:'u-josue',at:t-20*60000,accion:'editar',cambios:[{campo:'Técnicos',antes:'Sergio',despues:'Josue'}]};
+  return{citas,historial};
+}
+let DB=store.get(KEY,null);if(!DB||!DB.citas){DB=sample();store.set(KEY,DB)}
+const subs=[];let bc=null;try{bc=new BroadcastChannel(KEY)}catch{}
+const snapOf=(n,opt)=>{let rows=Object.entries(DB[n]||{});if(opt)rows.sort((a,b)=>b[1].at-a[1].at),rows=rows.slice(0,opt);return{docs:rows.map(([id,v])=>({id,data:()=>v})),metadata:{fromCache:false}}};
+const notify=()=>subs.forEach(([n,o,f])=>f(snapOf(n,o)));
+const persist=()=>{store.set(KEY,DB);bc?.postMessage(1);notify()};
+bc&&(bc.onmessage=()=>{DB=store.get(KEY,DB);notify()});
+const sub=(n,o,f)=>{subs.push([n,o,f]);setTimeout(()=>f(snapOf(n,o)),30)};
+db={collection:n=>({onSnapshot:f=>sub(n,0,f),orderBy:()=>({limit:l=>({onSnapshot:f=>sub(n,l,f)})})}),
+    doc:p=>{const[n,id]=p.split('/');return{set:async v=>{(DB[n]??={})[id]=JSON.parse(JSON.stringify(v));persist()},delete:async()=>{delete DB[n][id];persist()}}}};
+me=store.get('agp-demo-me','u-antonio');
+$('asUser').innerHTML=Object.entries(USERS).map(([k,v])=>`<option value="${k}"${k===me?' selected':''}>${esc(v)}</option>`).join('');
+$('who').textContent=USERS[me];
+$('asUser').onchange=()=>{me=$('asUser').value;store.set('agp-demo-me',me);$('who').textContent=USERS[me];render();toast('Ahora estás usando la agenda como '+USERS[me])};
+$('bReset').onclick=()=>{DB=sample();seen={};store.set('agp-seen',seen);histSeen=0;store.set('agp-hseen',0);persist();toast('Demo reiniciada')};
+db.collection('citas').onSnapshot(snap=>{
+  const before=new Map(citas);citas.clear();
+  for(const d of snap.docs)citas.set(d.id,{...d.data(),id:d.id});
+  if(loaded)for(const c of citas.values()){const p=before.get(c.id);if(c.updatedBy!==me&&(!p||p.updatedAt!==c.updatedAt)){toast(nm(c.updatedBy)+(p?' modificó la cita de ':' agregó la cita de ')+(c.cliente||'un cliente'));break}}
+  loaded=true;render();
+});
+db.collection('historial').orderBy('at','desc').limit(300).onSnapshot(snap=>{hist=snap.docs.map(d=>({...d.data(),id:d.id}));render();if($('hdlg').open)$('hList').innerHTML=hist.map(li).join('')});
+}
+</script>
+
+</body>
+</html>
