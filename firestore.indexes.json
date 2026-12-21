@@ -1,0 +1,6 @@
+{"indexes":[
+ {"collectionGroup":"vacantes","queryScope":"COLLECTION","fields":[{"fieldPath":"patronUid","order":"ASCENDING"},{"fieldPath":"creada","order":"DESCENDING"}]},
+ {"collectionGroup":"vacantes","queryScope":"COLLECTION","fields":[{"fieldPath":"estado","order":"ASCENDING"},{"fieldPath":"creada","order":"DESCENDING"}]},
+ {"collectionGroup":"jalos","queryScope":"COLLECTION","fields":[{"fieldPath":"patronUid","order":"ASCENDING"},{"fieldPath":"creado","order":"DESCENDING"}]},
+ {"collectionGroup":"jalos","queryScope":"COLLECTION","fields":[{"fieldPath":"trabajadorUid","order":"ASCENDING"},{"fieldPath":"creado","order":"DESCENDING"}]}
+],"fieldOverrides":[]}

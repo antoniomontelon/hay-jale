@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() { return signed() && exists(/databases/$(database)/documents/admins/$(me())); }
+    function planActivo(uid) {
+      let p = /databases/$(database)/documents/planes/$(uid);
+      return exists(p) && get(p).data.activo == true && request.time < get(p).data.hasta;
+    }
+    function esTrabajador(uid) { return exists(/databases/$(database)/documents/perfiles/$(uid)); }
+    function esPatron(uid) { return exists(/databases/$(database)/documents/patrones/$(uid)); }
+    // Trabajadores fundadores: gratis hasta el 30 de abril de 2027 (fin del día en Colima).
+    function fundadorGratis() { return request.time < timestamp.date(2027, 5, 1) + duration.value(6, 'h'); }
+    // Patrones: 30 días gratis desde su primera vacante.
+    function pruebaPatron(uid) {
+      let p = get(/databases/$(database)/documents/patrones/$(uid)).data;
+      return p.get('primeraVacante', null) != null && request.time < p.primeraVacante + duration.value(30, 'd');
+    }
+    function puedeContactar() {
+      return signed() && (isAdmin() || planActivo(me())
+        || (esTrabajador(me()) && fundadorGratis())
+        || (esPatron(me()) && pruebaPatron(me())));
+    }
+    function soloCambia(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
+
+    match /admins/{uid} { allow read: if signed() && me() == uid; }
+
+    // Perfil público del trabajador: sin nombre completo ni teléfono.
+    match /perfiles/{uid} {
+      allow read: if true;
+      allow create: if signed() && me() == uid && request.resource.data.ine == false;
+      allow update: if (signed() && me() == uid && request.resource.data.ine == resource.data.ine) || isAdmin();
+      allow delete: if signed() && me() == uid || isAdmin();
+    }
+    // Datos públicos del patrón.
+    match /patrones/{uid} {
+      allow read: if true;
+      allow create: if signed() && me() == uid && request.resource.data.ine == false
+        && request.resource.data.get('primeraVacante', null) == null;
+      allow update: if isAdmin() || (signed() && me() == uid && request.resource.data.ine == resource.data.ine
+        && (request.resource.data.get('primeraVacante', null) == resource.data.get('primeraVacante', null)
+            || (resource.data.get('primeraVacante', null) == null && request.resource.data.primeraVacante == request.time)));
+      allow delete: if signed() && me() == uid || isAdmin();
+    }
+    // Nombre completo y WhatsApp: solo el dueño, el administrador o quien tiene plan o prueba vigente.
+    match /contactos/{uid} {
+      allow read: if signed() && (me() == uid || puedeContactar());
+      allow write: if signed() && me() == uid;
+    }
+    match /planes/{uid} {
+      allow read: if signed() && (me() == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+    match /vacantes/{id} {
+      allow read: if true;
+      allow create: if signed() && esPatron(me()) && request.resource.data.patronUid == me()
+        && request.resource.data.jalos == 0 && request.resource.data.estado == 'abierta';
+      allow update: if (signed() && resource.data.patronUid == me() && request.resource.data.patronUid == me()
+          && request.resource.data.jalos == resource.data.jalos)
+        || (signed() && esTrabajador(me()) && soloCambia(['jalos']) && request.resource.data.jalos == resource.data.jalos + 1)
+        || isAdmin();
+      allow delete: if signed() && resource.data.patronUid == me() || isAdmin();
+    }
+    // "Jalo": id = vacanteId_trabajadorUid, para que nadie diga Jalo dos veces.
+    match /jalos/{id} {
+      allow read: if signed() && (resource.data.trabajadorUid == me() || resource.data.patronUid == me() || isAdmin());
+      allow create: if signed() && request.resource.data.trabajadorUid == me() && esTrabajador(me())
+        && id == request.resource.data.vacanteId + '_' + me()
+        && get(/databases/$(database)/documents/vacantes/$(request.resource.data.vacanteId)).data.patronUid == request.resource.data.patronUid
+        && (fundadorGratis() || planActivo(me()));
+      allow delete: if signed() && resource.data.trabajadorUid == me();
+    }
+  }
+}
