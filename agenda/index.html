@@ -166,6 +166,10 @@ h3.sub{font-size:16px;margin:18px 0 6px}
 .items input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;width:100%;font-size:16px;background:var(--bg);text-align:center}
 .items .auto{font-size:12px;color:var(--ok);text-align:center}
 .sticky{position:sticky;top:10px}
+.flow{list-style:none;padding:0;margin:0 0 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;counter-reset:f}
+.flow li{counter-increment:f;background:var(--zone);border-radius:12px;padding:10px 12px 10px 46px;position:relative;font-size:13px;color:var(--mut)}
+.flow li::before{content:counter(f);position:absolute;left:12px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--lime);color:#fff;font-weight:700;display:grid;place-items:center;font-size:13px}
+.flow b{display:block;color:var(--ink);font-size:14px}
 .row-act{display:block;margin-top:6px}
 .ev.v{border-color:var(--lime);background:var(--limez)}
 /* sheet (cotización / orden) */
@@ -263,13 +267,21 @@ h3.sub{font-size:16px;margin:18px 0 6px}
 
 <!-- VENTAS -->
 <section class="tab" id="t-ventas" hidden>
-  <div class="bar"><h2>Ventas</h2><input type="month" id="vMes" aria-label="Mes"></div>
+  <div class="bar"><h2>Ventas</h2><input type="month" id="vMes" aria-label="Mes"><a href="#cotizador" class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;text-decoration:none;font-weight:600">+ Nueva cotización</a></div>
+  <ol class="flow">
+    <li><b>Cotiza</b><span>El vendedor arma la cotización en el Cotizador y la guarda a su nombre.</span></li>
+    <li><b>Registra la venta</b><span>Cuando el cliente acepta, toca "Registrar venta" y elige quién la vendió.</span></li>
+    <li><b>Anticipo</b><span>El anticipo entra solo a Ingresos con su método de pago.</span></li>
+    <li><b>Instalación</b><span>Se crea la cita en la Agenda y el registro en Trámites CFE.</span></li>
+    <li><b>Cobro</b><span>Lo que falta aparece en Deudores hasta que se finiquita.</span></li>
+  </ol>
   <div class="kpis" id="vK"></div>
+  <div class="panel" style="margin-bottom:14px"><h3>Cotizaciones por cerrar</h3><p class="note" style="margin:-4px 0 8px">Enviadas al cliente y en espera de respuesta. Registra la venta cuando acepte o márcala como perdida.</p><div class="scroll"><table class="stack" id="vPend"></table></div></div>
   <div class="cols">
     <div class="panel"><h3>¿Quién cierra las ventas este mes?</h3><div id="vVen"></div></div>
     <div class="panel"><h3>Ventas de los últimos 6 meses</h3><div class="vchart" id="vChart"></div></div>
   </div>
-  <div class="panel"><h3>Cotizaciones del mes</h3><div class="scroll"><table class="stack" id="vTab"></table></div></div>
+  <div class="panel"><h3>Movimiento del mes</h3><div class="scroll"><table class="stack" id="vTab"></table></div></div>
 </section>
 
 <!-- STOCK -->

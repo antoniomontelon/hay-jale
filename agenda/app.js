@@ -70,9 +70,9 @@ function sample(){
   const nombres=['Laura Méndez Torres','Familia Robles Cárdenas','Martha Gutiérrez','Jorge Villaseñor','Clínica Dental Sonrisa','Héctor Lara','Sofía Navarro','Taller Hermanos Cruz','Rosa Elena Pinto','Miguel Ángel Ruiz','Escuela Primaria Morelos','Patricia Solís','Iván Castañeda','Abarrotes Doña Mary','Raúl Contreras','Teresa Aguilar','Gimnasio Fuerza','Daniela Fuentes'];
   let k=0,mi=0;const vend=['u-antonio','u-karla','u-karla','u-antonio','u-karla'];
   const pk=[[6,'p3'],[8,'p2'],[4,'p4'],[10,'p2'],[16,'p1'],[12,'p1'],[8,'p3']];
-  for(let m=5;m>=0;m--){const n=m===0?5:3+((m*7)%4);for(let i=0;i<n;i++){const[np,inv]=pk[(k+m)%pk.length];const cl=nombres[k%nombres.length];
+  for(let m=5;m>=0;m--){const n=m===0?7:3+((m*7)%4);for(let i=0;i<n;i++){const[np,inv]=pk[(k+m)%pk.length];const cl=nombres[k%nombres.length];
     const items=czItemsFor(D.prods,np,inv);const total=items.reduce((s,x)=>s+x.precio*x.cant,0);
-    const estado=m===0&&i>=3?(i===3?'Enviada':'Perdida'):'Cerrada';const f=dm(m,3+i*5);
+    const estado=m===0&&i>=3?(i===6?'Perdida':'Enviada'):'Cerrada';const f=dm(m,3+i*5);
     D.cots['q'+k]={folio:'COT-'+String(k+1).padStart(4,'0'),fecha:f,cliente:cl,telefono:'312 555 0'+(200+k),direccion:'Colima, Col.',general:false,vendedor:vend[(k+i)%vend.length],paneles:np,items,total,estado,cerradaEn:estado==='Cerrada'?f:'',suc:k%4===3?'Manzanillo':'Colima',by:'u-antonio',at:t-m*2592000000};
     k++}}
   // ingresos/egresos
@@ -113,7 +113,7 @@ function czItemsFor(prods,n,inv){
   return out;
 }
 
-const KEY='sicol-demo-v3';
+const KEY='sicol-demo-v4';
 let DB=store.get(KEY,null);if(!DB||!DB.prods){DB=sample();store.set(KEY,DB)}
 let bc=null;try{bc=new BroadcastChannel(KEY)}catch{}
 bc&&(bc.onmessage=()=>{DB=store.get(KEY,DB);renderAll()});
@@ -162,7 +162,7 @@ $('bReset').onclick=()=>{DB=sample();store.set('agp-seen2',{});seen={};histSeen=
 let histSeen=store.get('sic-hseen',0);
 const MODL={agenda:'Agenda',finanzas:'Ingresos/egresos',productos:'Productos',stock:'Stock',cfe:'Trámites CFE',cotizador:'Cotizador'};
 const hList=()=>Object.values(DB.hist).sort((a,b)=>b.at-a.at);
-function li(x){const what={crear:'creó',borrar:'eliminó',mover:'movió',editar:'modificó'}[x.accion]||'modificó';
+function li(x){const what={crear:'creó',borrar:'eliminó',mover:'movió',editar:'modificó',vender:'registró la venta de',perder:'marcó como perdida'}[x.accion]||'modificó';
   return `<li class="${x.by!==me&&x.at>histSeen?'new':''}"><b>${esc(nm(x.by))}</b> ${what} <b>${esc(x.label)}</b> <span class="pill">${esc(MODL[x.mod]||x.mod)}</span><div class="m">${esc(ago(x.at))}</div>
   ${x.cambios?.length?`<ul class="ch">${x.cambios.map(c=>`<li>${esc(c.campo)}: ${c.antes?`<s>${esc(c.antes)}</s> → `:''}<ins>${esc(c.despues===''?'(vacío)':c.despues)}</ins></li>`).join('')}</ul>`:''}</li>`}
 function rHistBadge(){const n=hList().filter(x=>x.by!==me&&x.at>histSeen&&(isAdmin()||['agenda','stock','cfe'].includes(x.mod))).length;$('nHist').hidden=!n;$('nHist').textContent=n}
@@ -372,7 +372,7 @@ $('czItems').addEventListener('click',e=>{
 function czData(){const ls=czLines();return{cliente:$('czGen').checked?'Cliente general':$('czNom').value.trim()||'Cliente general',telefono:$('czGen').checked?'':$('czTel').value.trim(),direccion:$('czGen').checked?'':$('czDir').value.trim(),general:$('czGen').checked,vendedor:$('czVen').value,paneles:+$('czN').value||0,items:ls.map(({id,cat,nombre,precio,cant})=>({id,cat,nombre,precio,cant})),total:ls.reduce((s,l)=>s+l.precio*l.cant,0)}}
 $('czSave').onclick=()=>{const d=czData();if(!d.items.length){toast('Agrega al menos un concepto');return}
   if(!cz.id){let n=0;for(const q of Object.values(DB.cots)){const m=String(q.folio).match(/(\d+)$/);if(m)n=Math.max(n,+m[1])}d.folio='COT-'+String(n+1).padStart(4,'0');d.fecha=TODAY;d.estado='Enviada'}
-  cz.id=put('cots',cz.id,d,d.cliente+' '+money(d.total));$('czInfo').textContent='Guardada como '+DB.cots[cz.id].folio+'. Cuando el cliente acepte, márcala como Cerrada en "Cotizaciones guardadas" para que cuente en Ventas.';toast('Cotización guardada')};
+  cz.id=put('cots',cz.id,d,d.cliente+' '+money(d.total));const qq=DB.cots[cz.id];$('czInfo').innerHTML=qq.estado==='Cerrada'?'Guardada. Esta cotización ya está vendida.':'Guardada como <b>'+esc(qq.folio)+'</b> a nombre de '+esc(nm(qq.vendedor))+'. Cuando el cliente acepte: <button type="button" class="pri sm" data-sell="'+esc(cz.id)+'">Registrar venta</button>';toast('Cotización guardada')};
 $('bCzNew').onclick=()=>{newCz();rCz()};
 function cotSheet(q){const words=letras(q.total);
   return`<div class="top"><div><div class="co"><img src="logo.png" alt="SICOL"></div><b>SERVICIOS INTEGRALES DE COLIMA</b><br><div style="font-size:11px">Datos fiscales y correo se configuran en la versión final</div></div><div style="text-align:right">COLIMA, COL. A ${esc(fechaLarga(q.fecha||TODAY).toUpperCase())}<br>${esc(q.folio||'')}</div></div>
@@ -386,7 +386,7 @@ const ESTC={Enviada:'p-blue',Cerrada:'p-ok',Perdida:'p-red'};
 function rCzList(){const rows=Object.entries(DB.cots).map(([id,q])=>({...q,id})).filter(sucOk).sort((a,b)=>b.fecha.localeCompare(a.fecha));
   $('lTab').innerHTML='<thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th class="n">Total</th><th>Estado</th><th></th></tr></thead><tbody>'+rows.map(q=>`<tr><td>${esc(q.folio)}</td><td>${fmtS(q.fecha)}</td><td>${esc(q.cliente)}</td><td>${esc(nm(q.vendedor))}</td><td class="n">${money(q.total)}</td><td><select data-st="${esc(q.id)}" aria-label="Estado" style="min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">${['Enviada','Cerrada','Perdida'].map(s=>`<option${s===q.estado?' selected':''}>${s}</option>`).join('')}</select></td><td><button type="button" class="sm" data-open="${esc(q.id)}">Abrir</button> <button type="button" class="sm" data-pv="${esc(q.id)}">Ver</button></td></tr>`).join('')+'</tbody>'}
 $('bCzList').onclick=()=>{rCzList();$('ldlg').showModal()};$('lX').onclick=()=>$('ldlg').close();
-$('lTab').addEventListener('change',e=>{const s=e.target.closest('[data-st]');if(!s)return;const q=DB.cots[s.dataset.st];put('cots',s.dataset.st,{estado:s.value,cerradaEn:s.value==='Cerrada'?(q.cerradaEn||TODAY):''},q.cliente+' '+money(q.total));toast(s.value==='Cerrada'?'Venta cerrada: ya cuenta en Ventas y Deudores':'Estado cambiado')});
+$('lTab').addEventListener('change',e=>{const s=e.target.closest('[data-st]');if(!s)return;const q=DB.cots[s.dataset.st];if(s.value==='Cerrada'&&q.estado!=='Cerrada'){s.value=q.estado;$('ldlg').close();openVenta(s.dataset.st);return}put('cots',s.dataset.st,{estado:s.value,cerradaEn:s.value==='Cerrada'?(q.cerradaEn||TODAY):''},q.folio+' '+q.cliente,s.value==='Perdida'?'perder':'editar');toast('Estado cambiado')});
 $('lTab').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),p=e.target.closest('[data-pv]');
   if(p)sheet('Cotización',cotSheet(DB.cots[p.dataset.pv]));
   if(o){const q=DB.cots[o.dataset.open];cz={id:o.dataset.open,qty:{},price:{},extra:[],ven:q.vendedor};for(const i of q.items){const p=DB.prods[i.id];if(p){if(i.precio!==p.precio)cz.price[i.id]=i.precio}else cz.extra.push({id:i.id,cat:i.cat||'Adicionales',nombre:i.nombre,precio:i.precio});cz.qty[i.id]=i.cant}for(const p of prods())if(!(p.id in cz.qty))cz.qty[p.id]=0;
@@ -413,8 +413,37 @@ function rVen(){const mes=$('vMes').value||ym(new Date());const all=Object.entri
   $('vVen').innerHTML=Object.entries(bv).sort((a,b)=>b[1][0]-a[1][0]).map(([v,[t,n]],i)=>`<div class="hbar"><span>${i===0?'🏆 ':''}${esc(nm(v))}</span><i style="width:${t/mx*100}%"></i><b>${money(t)} · ${n}</b></div>`).join('')||'<p class="note">Sin ventas cerradas este mes.</p>';
   const mm=monthsBack(6),vals=mm.map(k=>all.filter(q=>q.estado==='Cerrada'&&(q.cerradaEn||q.fecha).slice(0,7)===k).reduce((s,q)=>s+q.total,0)),m2=Math.max(1,...vals);
   $('vChart').innerHTML=mm.map((k,i)=>`<div><b>${money(Math.round(vals[i]/1000))}k</b><div class="bars"><i style="height:${vals[i]/m2*100}%;width:min(34px,60%)"></i></div>${MES[+k.slice(5)-1]}</div>`).join('');
+  const pend=all.filter(q=>q.estado==='Enviada').sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  $('vPend').innerHTML='<thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th>Cotizó</th><th>Días</th><th class="n">Total</th><th></th></tr></thead><tbody>'+(pend.map(q=>`<tr><td>${esc(q.folio)}</td><td>${fmtS(q.fecha)}</td><td><b>${esc(q.cliente)}</b></td><td>${esc(nm(q.vendedor))}</td><td><span class="pill ${daysBetween(q.fecha,TODAY)>15?'p-red':'p-amb'}">${daysBetween(q.fecha,TODAY)} días</span></td><td class="n">${money(q.total)}</td><td><button type="button" class="sm pri" data-sell="${esc(q.id)}">Registrar venta</button> <button type="button" class="sm" data-pv="${esc(q.id)}">Ver</button> <button type="button" class="sm danger" data-lost="${esc(q.id)}">Perdida</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">No hay cotizaciones pendientes.</td></tr>')+'</tbody>';
   $('vTab').innerHTML='<thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Paneles</th><th class="n">Total</th><th>Estado</th></tr></thead><tbody>'+(cot.sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(q=>`<tr><td>${esc(q.folio)}</td><td>${fmtS(q.fecha)}</td><td>${esc(q.cliente)}</td><td>${esc(nm(q.vendedor))}</td><td>${q.paneles||''}</td><td class="n">${money(q.total)}</td><td><span class="pill ${ESTC[q.estado]||''}">${esc(q.estado)}</span></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Sin cotizaciones este mes.</td></tr>')+'</tbody>'}
 $('vMes').addEventListener('change',rVen);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sell]');if(b){openVenta(b.dataset.sell);return}
+  const l=e.target.closest('[data-lost]');if(l){const q=DB.cots[l.dataset.lost];put('cots',l.dataset.lost,{estado:'Perdida'},q.folio+' '+q.cliente,'perder');toast(q.folio+' marcada como perdida');return}
+  const v=e.target.closest('#t-ventas [data-pv]');if(v)sheet('Cotización',cotSheet(DB.cots[v.dataset.pv]))});
+function openVenta(qid){const q=DB.cots[qid];if(!q)return;
+  const ini=Math.round(q.total/2);const nx=new Date();nx.setDate(nx.getDate()+7);
+  openForm('Registrar venta · '+q.folio,[
+    {k:'_i',t:'html',h:`<p style="margin:0"><b>${esc(q.cliente)}</b> · ${q.paneles?q.paneles+' paneles · ':''}cotizado en ${money2(q.total)} por ${esc(nm(q.vendedor))}</p>`},
+    {k:'vendedor',l:'¿Quién vendió?',t:'select',o:Object.entries(USERS).map(([k,u])=>[k,u.n])},
+    {k:'fecha',l:'Fecha de la venta',t:'date',req:1},
+    {k:'total',l:'Monto final de la venta ($)',t:'number',req:1},
+    {k:'anticipo',l:'Anticipo recibido ($)',t:'number'},
+    {k:'metodo',l:'Método de pago del anticipo',t:'select',o:METS},
+    {k:'_h',t:'html',h:'<h3 class="sub" style="margin:6px 0 0">Instalación</h3>'},
+    {k:'cita',l:'Crear la cita de instalación en la Agenda',t:'check',w:1},
+    {k:'fechaInst',l:'Fecha tentativa',t:'date'},{k:'hora',l:'Hora',t:'time'},
+    {k:'tecnicos',l:'Técnicos',w:1,list:'dl_tec'},
+    {k:'cfe',l:'Abrir el registro en Trámites CFE',t:'check',w:1}],
+    {vendedor:q.vendedor,fecha:TODAY,total:q.total,anticipo:ini,metodo:'Transferencia',cita:true,fechaInst:ymd(nx),hora:'09:00',tecnicos:'',cfe:true},
+    o=>{if(!o.total){toast('Falta el monto');return false}
+      const ant=+o.anticipo||0;
+      put('cots',qid,{estado:'Cerrada',cerradaEn:o.fecha,vendedor:o.vendedor,total:o.total},q.folio+' '+q.cliente+' por '+money(o.total),'vender');
+      if(ant>0)put('movs',null,{tipo:'ingreso',ref:qid,fecha:o.fecha,concepto:'Anticipo '+q.folio,cliente:q.cliente,monto:ant,metodo:o.metodo,finiquitado:ant>=o.total,suc:q.suc},q.cliente+' '+money(ant));
+      const serv=(q.paneles?'Instalación de '+q.paneles+' paneles':'Instalación')+((q.items||[]).find(i=>/INVERSOR/.test(i.nombre))?' con '+(q.items.find(i=>/INVERSOR/.test(i.nombre)).nombre.match(/(MICRO)?INVERSOR[^,]*?\d+(\.\d+)?\s?KW/i)?.[0]||'inversor').toLowerCase():'');
+      if(o.cita&&o.fechaInst)put('citas',null,{fecha:o.fechaInst,hora:o.hora||'09:00',tipo:'Instalación',estado:'Pendiente',folio:nextFolio(),cliente:q.cliente,telefono:q.telefono||'',domicilio:q.direccion||'',servicio:serv,costo:o.total,anticipo:ant||'',finiquito:'',tecnicos:o.tecnicos,notas:'Venta '+q.folio+' (vendió '+nm(o.vendedor)+')',ev:[],fotos:[],cot:qid,suc:q.suc},q.cliente);
+      if(o.cfe)put('cfe',null,{cliente:q.cliente,ubic:q.direccion||'',proyecto:(q.paneles?q.paneles+' PS':'')+' · '+q.folio,inst:'Pendiente de instalar',fechaInst:o.fechaInst||'',pend:'',etapa:'',estatus:'Pendiente de trámite',fechaEnc:'',suc:q.suc},q.cliente);
+      $('czInfo').textContent='';toast('Venta registrada a nombre de '+nm(o.vendedor)+(ant?'. Anticipo en Ingresos':'')+(o.cita?'. Cita creada':'')+'.')});
+}
 $('t-ventas').querySelector('.bar').insertAdjacentHTML('beforeend','');
 
 /* ===================== STOCK ===================== */
