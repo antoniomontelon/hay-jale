@@ -21,12 +21,13 @@ function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';cle
 const TODAY=ymd(new Date());
 
 /* ---------- usuarios, roles, sucursales ---------- */
-const USERS={'u-antonio':{n:'Antonio M',r:'admin'},'u-karla':{n:'Karla (ventas)',r:'admin'},'u-sergio':{n:'Sergio',r:'operativo'},'u-josue':{n:'Josué',r:'operativo'},'u-ferchi':{n:'Ferchi',r:'operativo'}};
+const USERS={'u-antonio':{n:'Antonio M (dueño)',r:'general'},'u-karla':{n:'Karla',r:'admin'},'u-sergio':{n:'Sergio',r:'operativo'},'u-josue':{n:'Josué',r:'operativo'},'u-ferchi':{n:'Ferchi',r:'operativo'}};
 const SUCS=['Colima','Manzanillo'];
-const TABS=[['agenda','Agenda','all'],['finanzas','Ingresos / egresos','admin'],['cotizador','Cotizador','all'],['ventas','Ventas','admin'],['stock','Stock','all'],['deudores','Deudores','admin'],['cfe','Trámites CFE','all'],['mant','Mantenimiento','all'],['productos','Productos','admin']];
+const TABS=[['agenda','Agenda','all'],['finanzas','Ingresos / egresos','tec'],['cotizador','Cotizador','admin'],['ventas','Ventas','admin'],['stock','Stock','all'],['deudores','Deudores','admin'],['cfe','Trámites CFE','admin'],['mant','Mantenimiento','admin'],['productos','Productos','admin']];
 let me=store.get('sic-me','u-antonio');if(!USERS[me])me='u-antonio';
 let suc=store.get('sic-suc','');
-const isAdmin=()=>USERS[me].r==='admin';
+const isAdmin=()=>['admin','general'].includes(USERS[me].r);const isGen=()=>USERS[me].r==='general';const isTec=()=>!isAdmin();
+const ROLN={general:'Administrador general',admin:'Oficina',operativo:'Técnico'};
 const nm=id=>id==='excel'?'Desarrollador Antonio M':USERS[id]?.n||'Alguien';
 const sucOk=r=>!suc||(r.suc||'Colima')===suc;
 const newSuc=()=>suc||'Colima';
@@ -142,20 +143,20 @@ function del(col,id,label){delete DB[col][id];DB.hist[uid()]={mod:MODN[col],ref:
 
 /* ---------- navegación ---------- */
 let tab='agenda';
-function allowed(t){const x=TABS.find(a=>a[0]===t);return x&&(x[2]==='all'||isAdmin())}
+function allowed(t){const x=TABS.find(a=>a[0]===t);return x&&(x[2]==='all'||x[2]==='tec'||isAdmin())}
 function route(){let h=location.hash.slice(1);if(!allowed(h))h='agenda';tab=h;
-  $('nav').innerHTML=TABS.filter(t=>allowed(t[0])).map(([k,l])=>`<a href="#${k}"${k===tab?' aria-current="page"':''}>${l}</a>`).join('');
+  $('nav').innerHTML=TABS.filter(t=>allowed(t[0])).map(([k,l])=>`<a href="#${k}"${k===tab?' aria-current="page"':''}>${k==='finanzas'&&isTec()?'Mis gastos':l}</a>`).join('');
   for(const[k]of TABS)$('t-'+k).hidden=k!==tab;renderAll()}
 addEventListener('hashchange',route);
 function renderAll(){
   const R={agenda:rAgenda,finanzas:rFin,cotizador:rCz,ventas:rVen,stock:rStock,deudores:rDeu,cfe:rCfe,mant:rMant,productos:rProd};
   R[tab]?.();rHistBadge();
 }
-$('asUser').innerHTML=Object.entries(USERS).map(([k,u])=>`<option value="${k}"${k===me?' selected':''}>${esc(u.n)} · ${u.r==='admin'?'Administrador':'Operativo'}</option>`).join('');
+$('asUser').innerHTML=Object.entries(USERS).map(([k,u])=>`<option value="${k}"${k===me?' selected':''}>${esc(u.n)} · ${ROLN[u.r]}</option>`).join('');
 $('asUser').onchange=()=>{me=$('asUser').value;store.set('sic-me',me);
 
-setWho();route();toast('Ahora usas el sistema como '+USERS[me].n+(isAdmin()?' (administrador)':' (operativo: no ve finanzas, ventas, deudores ni productos)'))};
-function setWho(){$('who').textContent=USERS[me].n+' · '+(isAdmin()?'Administrador':'Operativo')}
+setWho();route();toast('Ahora usas el sistema como '+USERS[me].n+' · '+ROLN[USERS[me].r]+({general:': ve todo, incluida la utilidad.',admin:': ve todo menos la utilidad.',operativo:': solo Agenda (7 días atrás a 14 adelante), Stock y sus gastos.'}[USERS[me].r]))};
+function setWho(){$('who').textContent=USERS[me].n+' · '+ROLN[USERS[me].r];$('bHist').hidden=isTec()}
 $('suc').innerHTML='<option value="">Todas las sucursales</option>'+SUCS.map(s=>`<option${s===suc?' selected':''}>${s}</option>`).join('');
 $('suc').onchange=()=>{suc=$('suc').value;store.set('sic-suc',suc);renderAll()};
 $('bReset').onclick=()=>{DB=sample();store.set('agp-seen2',{});seen={};histSeen=0;store.set('sic-hseen',0);persist();toast('Demo reiniciada')};
@@ -196,7 +197,7 @@ let week=monday(new Date()),editing=null,draftEv=[],draftVf=[],curRef='';
 let view=store.get('agp-view',innerWidth<700?'list':'week');
 let seen=store.get('agp-seen2',{});
 const splitT=s=>String(s||'').split(/\s*(?:\/|,|\sy\s)\s*/i).map(x=>x.trim()).filter(Boolean);
-const citas=()=>Object.entries(DB.citas).map(([id,c])=>({...c,id})).filter(sucOk);
+const citas=()=>Object.entries(DB.citas).map(([id,c])=>({...c,id})).filter(sucOk).filter(c=>!isTec()||(c.fecha>=ymd(new Date(Date.now()-7*864e5))&&c.fecha<=ymd(new Date(Date.now()+14*864e5))));
 const isFresh=c=>c.updatedBy&&c.updatedBy!==me&&c.updatedAt>(seen[c.id]||0);
 function techs(){const m=new Map();for(const c of Object.values(DB.citas))for(const t of splitT(c.tecnicos)){const k=t.toLowerCase();if(!m.has(k))m.set(k,t)}return[...m.values()].sort()}
 function card(c){const cls='e-'+(c.estado||'Pendiente').toLowerCase().replace(/ /g,'-');
@@ -227,6 +228,7 @@ function rAgenda(){
   if(q||tec)for(const el of document.querySelectorAll('#t-agenda .card')){const c=DB.citas[el.dataset.id];const txt=Object.values(LABELS.citas).length&&Object.keys(LABELS.citas).map(k=>c[k]).join(' ').toLowerCase();el.classList.toggle('hide',!txt.includes(q)||(tec&&!splitT(c.tecnicos).map(x=>x.toLowerCase()).includes(tec)))}
   const act=inWeek.filter(c=>c.estado!=='Cancelado');
   $('stats').innerHTML=`<span><b>${act.length}</b> citas esta semana</span><span><b>${act.filter(c=>c.tipo==='Levantamiento').length}</b> levantamientos</span><span><b>${act.filter(c=>c.estado==='Terminado').length}</b> terminadas</span>`+(isAdmin()?`<span><b>${money(act.reduce((s,c)=>s+(+c.costo||0),0))}</b> en proyectos</span>`:'');
+  if(isTec())$('stats').insertAdjacentHTML('beforeend','<span class="note" style="margin:0">Ves las citas de 7 días atrás a 14 días adelante.</span>');
 }
 function nextFolio(){let n=0;for(const c of Object.values(DB.citas)){const m=String(c.folio||'').match(/(\d+)\s*$/);if(m)n=Math.max(n,+m[1])}return'F-'+String(n+1).padStart(4,'0')}
 const CF=['equipo','detalle','fecha','hora','tipo','estado','folio','tecnicos','cliente','telefono','domicilio','servicio','costo','anticipo','finiquito','notas'];
@@ -305,13 +307,15 @@ document.addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.o
 /* ===================== FINANZAS ===================== */
 const METS=['Efectivo','Transferencia','Tarjeta'];
 let fFil='todos';$('fMes').value=ym(new Date());
-const movs=()=>Object.entries(DB.movs).map(([id,m])=>({...m,id})).filter(sucOk);
+const movs=()=>Object.entries(DB.movs).map(([id,m])=>({...m,id})).filter(sucOk).filter(m=>!isTec()||m.createdBy===me);
 function monthsBack(n){const out=[];const d=new Date();d.setDate(1);for(let i=n-1;i>=0;i--){const x=new Date(d);x.setMonth(x.getMonth()-i);out.push(ym(x))}return out}
 function rFin(){
   const mes=$('fMes').value||ym(new Date());const all=movs(),ms=all.filter(m=>m.fecha.slice(0,7)===mes);
   const ing=ms.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+m.monto,0),egr=ms.filter(m=>m.tipo==='egreso').reduce((s,m)=>s+m.monto,0),ut=ing-egr;
   const pend=ms.filter(m=>m.tipo==='ingreso'&&!m.finiquitado).length;
-  $('fK').innerHTML=`<div class="kpi g"><span>Ingresos de ${MESL[+mes.slice(5)-1]}</span><b>${money(ing)}</b></div><div class="kpi r"><span>Egresos</span><b>${money(egr)}</b></div><div class="kpi ${ut>=0?'g':'r'}"><span>Utilidad (ingresos − egresos)</span><b>${money(ut)}</b></div><div class="kpi"><span>Ingresos sin finiquitar</span><b>${pend}</b></div>`;
+  $('fK').innerHTML=`<div class="kpi g"><span>Ingresos de ${MESL[+mes.slice(5)-1]}</span><b>${money(ing)}</b></div><div class="kpi r"><span>Egresos</span><b>${money(egr)}</b></div>${isGen()?`<div class="kpi ${ut>=0?'g':'r'}"><span>Utilidad (ingresos − egresos)</span><b>${money(ut)}</b></div>`:''}<div class="kpi"><span>Ingresos sin finiquitar</span><b>${pend}</b></div>`;
+  $('fChart').closest('.panel').hidden=!isGen();$('fMet').closest('.panel').hidden=!isGen();$('fK').hidden=!isGen();$('fChart').closest('.cols').hidden=!isGen();$('bIng').hidden=isTec();$('fChips').hidden=isTec();
+  document.querySelector('#t-finanzas h2').textContent=isTec()?'Mis gastos':'Ingresos y egresos';$('bEgr').textContent=isTec()?'+ Cargar gasto con ticket':'+ Egreso';
   const mm=monthsBack(6),vals=mm.map(k=>{const x=all.filter(m=>m.fecha.slice(0,7)===k);return[x.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+m.monto,0),x.filter(m=>m.tipo==='egreso').reduce((s,m)=>s+m.monto,0)]});
   const mx=Math.max(1,...vals.flat());
   $('fChart').innerHTML=mm.map((k,i)=>{const[a,b]=vals[i];return`<div><b style="color:${a-b>=0?'var(--ok)':'var(--hot)'}">${money(Math.round((a-b)/1000))}k</b><div class="bars"><i style="height:${a/mx*100}%" title="Ingresos ${money(a)}"></i><i class="eg" style="height:${b/mx*100}%" title="Egresos ${money(b)}"></i></div>${MES[+k.slice(5)-1]}</div>`}).join('');
@@ -332,7 +336,8 @@ function openMov(id,tipo,pre){const m=id?DB.movs[id]:{tipo,fecha:TODAY,metodo:'E
   if(tipo==='ingreso')fs.push({k:'finiquitado',l:'Finiquitado (ya pagó todo)',t:'check'});
   if(tipo==='egreso')fs.push({k:'_ev',t:'html',h:`<div class="ev"><h3>Evidencia de la factura</h3><div class="upl"><label class="btn">Subir foto de la factura<input type="file" id="mvFile" accept="image/*" multiple></label></div><div class="evg" id="mvG"></div></div>`});
   fs.push({k:'_cli',t:'html',h:`<datalist id="dl_cli">${[...new Set(Object.values(DB.cots).map(q=>q.cliente))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`});
-  openForm((id?'Editar ':'Nuevo ')+tipo,fs,m,o=>{if(!o.monto){toast('Escribe el monto');return false}o.tipo=tipo;if(m.ref)o.ref=m.ref;if(tipo==='egreso')o.ev=movEv;put('movs',id,o,(o.cliente||o.proveedor)+' '+money(o.monto));toast('Guardado')},id?()=>del('movs',id,(m.cliente||m.proveedor)+' '+money(m.monto)):null);
+  openForm((id?'Editar ':isTec()?'Cargar gasto':'Nuevo ')+(isTec()&&!id?'':tipo),fs,m,o=>{if(!o.monto){toast('Escribe el monto');return false}
+    if(!id&&isTec()&&tipo==='egreso'&&!movEv.length){toast('Sube la foto del ticket para poder guardar el gasto');return false}o.tipo=tipo;if(m.ref)o.ref=m.ref;if(tipo==='egreso')o.ev=movEv;put('movs',id,o,(o.cliente||o.proveedor)+' '+money(o.monto));toast('Guardado')},id?()=>del('movs',id,(m.cliente||m.proveedor)+' '+money(m.monto)):null);
   if(tipo==='egreso'){const draw=()=>$('mvG').innerHTML=movEv.map((e,i)=>`<figure><img src="${esc(e.src)}" alt="Factura"><button type="button" data-rm="${i}">Quitar</button></figure>`).join('');draw();
     $('mvFile').onchange=async e=>{for(const f of[...e.target.files])movEv.push({t:'Factura',src:await shrink(f,900)});e.target.value='';draw()};
     $('mvG').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){movEv.splice(+b.dataset.rm,1);draw()}}}
