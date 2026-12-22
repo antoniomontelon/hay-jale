@@ -9,4 +9,4 @@ export const firebaseConfig = {
   appId: "1:137155676669:web:ba7e88f3a98ae910b0f194"
 };
 // WhatsApp de Hay Jale (10 dígitos, con 52 adelante), a donde los usuarios mandan su INE y piden activar su plan.
-export const WHATSAPP_HAYJALE = "52PENDIENTE";
+export const WHATSAPP_HAYJALE = "523121957772";
