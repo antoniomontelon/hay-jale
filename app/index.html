@@ -91,7 +91,7 @@ const pendiente=!firebaseConfig.projectId||firebaseConfig.projectId==='PENDIENTE
 const emu=location.hostname==='localhost'||location.hostname==='127.0.0.1'||new URLSearchParams(location.search).has('emu');
 let auth,db;
 if(!pendiente||emu){
- const app=F.initializeApp(pendiente?{apiKey:'demo',projectId:'demo-hayjale',authDomain:'localhost'}:firebaseConfig);
+ const app=F.initializeApp(emu?{apiKey:'demo',projectId:'demo-hayjale',authDomain:'localhost'}:firebaseConfig);
  auth=F.getAuth(app);db=F.getFirestore(app);
  if(emu){F.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080)}
 }
@@ -163,8 +163,8 @@ function quiero(rol){S.quiere=rol;if(!S.user){go('entrar');return}S.hist=[];go(s
 // ---------- Carga de datos por pantalla ----------
 async function cargar(sc){try{
  if(sc==='buscar'&&!S.perfiles){const r=await F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)));S.perfiles=r.docs.map(d=>({id:d.id,...d.data()}));render()}
- if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.orderBy('creada','desc'),F.limit(200)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()}));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.orderBy('creado','desc'),F.limit(200)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
- if(sc==='misVacantes'&&S.user){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('patronUid','==',S.user.uid),F.orderBy('creada','desc'),F.limit(100)));S.misVac=r.docs.map(d=>({id:d.id,...d.data()}));const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('patronUid','==',S.user.uid),F.orderBy('creado','desc'),F.limit(300)));S.jalosPatron=j.docs.map(d=>d.data());render()}
+ if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.limit(300)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.limit(300)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
+ if(sc==='misVacantes'&&S.user){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('patronUid','==',S.user.uid),F.limit(200)));S.misVac=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('patronUid','==',S.user.uid),F.limit(500)));S.jalosPatron=j.docs.map(d=>d.data()).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));render()}
  if(sc==='admin'&&S.admin){const [a,b,c]=await Promise.all([F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'patrones'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)))]);
   S.adminData={trab:a.docs.map(d=>({id:d.id,...d.data()})),pat:b.docs.map(d=>({id:d.id,...d.data()})),verif:c.size};render()}
 }catch(e){console.error(e);S.error=mensajeError(e);render()}}
@@ -440,7 +440,7 @@ function planes(){const t=S.rol==='trabajador';
 
 function cuenta(){if(!S.user)return entrarV();const c=S.contacto||{};
  return `<div class="body" style="gap:12px">
-  <div class="card"><div style="font-weight:700">${esc(c.nombre||S.user.displayName||'')}</div><div class="muted" style="font-size:14px">${esc(S.user.email||'')}</div>
+  <div class="card"><div style="font-weight:700">${esc(c.nombre||S.user.displayName||'')}</div><div class="muted" style="font-size:14px">${esc(S.user.email||'')}</div><div class="muted" style="font-size:12px;margin-top:4px;word-break:break-all">ID de usuario: <span style="user-select:all">${esc(S.user.uid)}</span></div>
    ${S.perfil?`<div style="margin-top:8px;font-size:14px">Trabajador · ${S.perfil.ine?'<span class="ok">INE verificada</span>':'<span style="color:#9A3412;font-weight:700">INE pendiente</span>'}</div>`:''}
    ${S.patron?`<div style="margin-top:8px;font-size:14px">Patrón · ${esc(S.patron.tipo)}</div>`:''}</div>
   ${S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>Editar mi perfil de trabajador</button>`:''}
