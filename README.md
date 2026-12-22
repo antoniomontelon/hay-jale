@@ -13,3 +13,14 @@ Versión de prueba con datos de ejemplo. Abre `index.html` en el navegador o vis
 - Administradores: se crea a mano en la consola un documento `admins/{uid}`.
 - La INE se revisa a mano por WhatsApp; no se guarda la foto en la app (plan gratis Spark, sin Storage).
 - Pruebas locales: `firebase emulators:start --only auth,firestore --project demo-hayjale` y abrir `http://127.0.0.1:PUERTO/app/`.
+
+## Servidor (INE y pagos automáticos)
+
+`servidor/worker.js` es un Cloudflare Worker (gratis) que:
+
+- Crea la verificación de INE en Didit y, al aprobarse, marca `ine: true` en `perfiles` y `patrones`.
+- Cobra los planes con Mercado Pago (precios fijos en el servidor) y activa 30 días en `planes/{uid}`, una sola vez por pago.
+
+Nunca confía en lo que mandan los avisos: siempre vuelve a consultar a Didit o a Mercado Pago con su clave.
+Secretos en Cloudflare: `FIREBASE_SA`, `DIDIT_API_KEY`, `DIDIT_WORKFLOW`, `MP_ACCESS_TOKEN`.
+Cuando esté publicado, poner su dirección en `SERVIDOR_URL` de `app/config.js`. Mientras diga `PENDIENTE`, la app usa WhatsApp.

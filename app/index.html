@@ -63,7 +63,7 @@ textarea.field{padding:10px 12px;min-height:80px}
 <div id="app"><div class="body"><p class="muted">Cargando Hay Jale…</p></div></div>
 <script type="module">
 import * as F from './fb.js';
-import {firebaseConfig, WHATSAPP_HAYJALE} from './config.js';
+import {firebaseConfig, WHATSAPP_HAYJALE, SERVIDOR_URL} from './config.js';
 
 // ---------- Datos fijos ----------
 const MUNIS=['Armería','Colima','Comala','Coquimatlán','Cuauhtémoc','Ixtlahuacán','Manzanillo','Minatitlán','Tecomán','Villa de Álvarez'];
@@ -116,6 +116,30 @@ const inis=n=>String(n).trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('')
 const telOk=t=>/^\d{10}$/.test(String(t).replace(/\D/g,''));
 const tel=t=>'52'+String(t).replace(/\D/g,'').slice(-10);
 const waLink=(num,msg)=>`https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
+const SRV=SERVIDOR_URL&&!String(SERVIDOR_URL).includes('PENDIENTE')?String(SERVIDOR_URL).replace(/\/+$/,''):'';
+const FIN_PRECIO_FUNDADOR=new Date('2027-04-01T06:00:00Z');
+const precioContratista=()=>Date.now()<FIN_PRECIO_FUNDADOR.getTime()?199:299;
+async function llamar(ruta,body){const t=await auth.currentUser.getIdToken();
+ const r=await fetch(SRV+ruta,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(body||{})});
+ const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Servidor');e.msg=d.error;throw e}return d}
+async function verificarIne(){await trabajo(async()=>{const d=await llamar('/ine/sesion');location.href=d.url})}
+async function pagar(plan){await trabajo(async()=>{const d=await llamar('/pago/crear',{plan});location.href=d.url})}
+const ineBtn=n=>SRV?`<button type="button" class="btn green" ${click(verificarIne)} ${S.busy?'disabled':''}>Verificar mi INE ahora</button>`
+ :`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, soy ${n}. Me inscribí en Hay Jale. Aquí va mi INE para verificar mi perfil.`)}" target="_blank" rel="noopener">${WA_ICO}Mandar mi INE por WhatsApp</a>`;
+const ineTexto=()=>SRV?'Toma una foto de tu INE y una selfie desde tu celular. En un par de minutos tu perfil queda con la palomita de verificado. Tu INE no se publica.'
+ :'Mándanos por WhatsApp una foto de tu INE por los dos lados. La revisamos a mano, no se publica, y tu perfil aparece con la palomita de verificado.';
+// Al volver de Didit o de Mercado Pago, la app pregunta al servidor el resultado.
+async function revisarRegreso(){if(!SRV||!S.user)return;const q=new URLSearchParams(location.search);
+ const limpiar=()=>history.replaceState(null,'',location.pathname);
+ try{
+  if(q.has('ine')){limpiar();const d=await llamar('/ine/revisar');await cargarCuenta(S.user);S.perfiles=null;S.hist=[];S.screen='cuenta';cargar('cuenta');
+   toast(d.ine?'¡Listo! Tu INE quedó verificada':d.estado==='Declined'?'No se pudo verificar tu INE. Intenta otra vez con buena luz.':'Tu INE se está revisando. Te avisamos en unos minutos.')}
+  else if(q.has('pago')){const id=q.get('payment_id')||q.get('collection_id');limpiar();
+   if(q.get('pago')==='error'||!id||id==='null'){toast('El pago no se completó. Puedes intentar otra vez.');return}
+   const d=await llamar('/pago/revisar',{pagoId:id});await cargarCuenta(S.user);S.hist=[];S.screen='cuenta';
+   toast(d.activo?'¡Pago recibido! Tu plan ya está activo':'Tu pago está pendiente. En cuanto se acredite, tu plan se activa solo.')}
+ }catch(e){console.error(e);toast(e.msg||'No pudimos revisar el resultado. Intenta en un momento.')}
+ render()}
 const hace=ts=>{if(!ts||!ts.toDate)return 'hace un momento';const m=Math.round((Date.now()-ts.toDate())/60000);if(m<60)return `hace ${Math.max(1,m)} min`;const h=Math.round(m/60);if(h<24)return `hace ${h} ${h===1?'hora':'horas'}`;const d=Math.round(h/24);return `hace ${d} ${d===1?'día':'días'}`};
 const fundadorVigente=()=>Date.now()<FIN_FUNDADOR.getTime();
 const planVigente=()=>S.plan&&S.plan.activo&&S.plan.hasta&&S.plan.hasta.toDate()>new Date();
@@ -128,6 +152,7 @@ function back(){S.screen=S.hist.pop()||'inicio';S.error='';S.pw=null;render();wi
 function set(o){Object.assign(S,o);render()}
 async function trabajo(f){if(S.busy)return;set({busy:true,error:''});try{await f()}catch(e){console.error(e);S.error=mensajeError(e)}S.busy=false;render()}
 function mensajeError(e){const c=e&&e.code||'';
+ if(e&&e.msg)return e.msg;
  if(c.includes('permission-denied'))return 'No tienes permiso para esto todavía.';
  if(c.includes('popup-closed')||c.includes('cancelled-popup'))return 'Se cerró la ventana de Google. Intenta otra vez.';
  if(c.includes('unavailable')||c.includes('network'))return 'Sin conexión. Revisa tu internet e intenta otra vez.';
@@ -246,8 +271,8 @@ function listoTrabajador(){const n=(S.contacto&&S.contacto.nombre)||'';
  ${fundadorVigente()?'<span class="tag" style="font-size:13px;color:#9A3412;background:#FDEBDD;border-radius:999px;padding:6px 12px">Fundador de Hay Jale: gratis hasta el 30 de abril</span>':''}
  <div class="card" style="width:100%;text-align:left;border:2px solid #C2410C;display:flex;flex-direction:column;gap:10px">
   <span class="lbl" style="color:#9A3412">ÚLTIMO PASO: VERIFICA TU INE</span>
-  <span style="font-size:15px;line-height:1.5">Mándanos por WhatsApp una foto de tu INE por los dos lados. La revisamos a mano, no se publica, y tu perfil aparece con la palomita de verificado.</span>
-  <a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, soy ${n}. Me inscribí en Hay Jale. Aquí va mi INE para verificar mi perfil.`)}" target="_blank" rel="noopener">${WA_ICO}Mandar mi INE por WhatsApp</a></div>
+  <span style="font-size:15px;line-height:1.5">${ineTexto()}</span>
+  ${ineBtn(n)}</div>
  <button type="button" class="btn" ${click(()=>{S.hist=[];go('mapa')})}>No esperes: ve el jale en el mapa</button></div>`}
 
 function regPatron(){const p=S.patron||{},c=S.contacto||{};
@@ -279,9 +304,9 @@ function paywall(k){const w=k==='w';
  return `<div class="card" role="dialog" aria-label="Desbloquear" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:12px;background:#FFFBF5">
   <span class="h" style="font-size:20px;line-height:1.2">${w?'Esta obra te está esperando':'Ya hay gente lista para tu obra'}</span>
   <span style="font-size:15px;line-height:1.5">${w?'Para decirle <strong>Jalo</strong> activa <strong>Trabajador Verificado</strong>.':'Publica tu primera vacante y tienes <strong>30 días gratis</strong> para ver nombres y escribirles por WhatsApp. Después, plan <strong>Contratista</strong>.'}</span>
-  <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="h" style="font-size:30px;color:#C2410C">${w?'$49':'$299'}</span><span class="muted">al mes</span><span class="tag" style="color:#14532D;background:#E8F5EC">${w?'Menos de lo que ganas en una hora':'Menos que un día de un oficial'}</span></div>
+  <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="h" style="font-size:30px;color:#C2410C">${w?'$49':'$'+precioContratista()}</span><span class="muted">al mes</span><span class="tag" style="color:#14532D;background:#E8F5EC">${w?'Menos de lo que ganas en una hora':'Menos que un día de un oficial'}</span></div>
   ${w?'':`<button type="button" class="btn" ${click(()=>go('vacante'))}>Publicar vacante gratis</button>`}
-  <a class="${w?'btn':'btn out'}" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar mi plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${w?WA_ICO:''}Activar mi plan por WhatsApp</a>
+  ${SRV?`<button type="button" class="${w?'btn':'btn out'}" ${click(()=>go('planes'))}>Activar mi plan</button>`:`<a class="${w?'btn':'btn out'}" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar mi plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${w?WA_ICO:''}Activar mi plan por WhatsApp</a>`}
   <span class="muted" style="font-size:12px;line-height:1.4;text-align:center">Pago en OXXO, transferencia o tarjeta. Cancelas cuando quieras.</span>
   <button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>set({pw:null}))}>Ahorita no</button></div>`}
 
@@ -430,21 +455,25 @@ async function jalo(v){
 async function verContactoPatron(uid){await trabajo(async()=>{const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()})}
 
 function planes(){const t=S.rol==='trabajador';
- const fila=(n,p,d,dest)=>`<div class="card" style="display:flex;flex-direction:column;gap:6px;${dest?'border:2px solid #C2410C':''}"><div style="display:flex;justify-content:space-between;gap:8px"><span class="h" style="font-size:18px">${n}</span><span style="font-weight:700;color:#C2410C;white-space:nowrap">${p}</span></div><span class="muted" style="font-size:14px;line-height:1.45">${d}</span></div>`;
+ const fila=(n,p,d,dest,plan,monto)=>`<div class="card" style="display:flex;flex-direction:column;gap:6px;${dest?'border:2px solid #C2410C':''}"><div style="display:flex;justify-content:space-between;gap:8px"><span class="h" style="font-size:18px">${n}</span><span style="font-weight:700;color:#C2410C;white-space:nowrap">${p}</span></div><span class="muted" style="font-size:14px;line-height:1.45">${d}</span>${SRV&&S.user&&plan?`<button type="button" class="btn${dest?'':' out'}" style="min-height:48px;margin-top:4px" ${click(()=>pagar(plan))} ${S.busy?'disabled':''}>${S.busy?'Abriendo Mercado Pago…':'Pagar $'+monto}</button>`:''}</div>`;
+ const pc=precioContratista();
  return `<div class="body" style="gap:10px">
   ${S.user?`<div class="card" style="background:${puedeContactar()?'#F0FDF4':'#FFFBF5'}"><strong>Tu plan:</strong> ${planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':(S.rol==='patron'&&pruebaPatron())?'Prueba gratis de 30 días':'Sin plan'}</div>`:''}
-  ${t||!S.rol?fila('Trabajador Verificado','$49 al mes','Dile Jalo a todas las obras y recibe avisos primero. Fundadores: gratis hasta el 30 de abril de 2027.',t):''}
-  ${!t?fila('Contratista','$299 al mes','Contacto directo con todos los verificados y vacantes ilimitadas. 30 días gratis desde tu primera vacante.',S.rol==='patron')+fila('Constructora','$799 al mes','Para empresas con varias obras a la vez.')+fila('Particular','$149 por vacante','Para arreglar tu casa o local. La primera vacante es gratis.'):''}
-  <a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar un plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${WA_ICO}Activar un plan por WhatsApp</a>
-  <span class="muted" style="font-size:12px;text-align:center">Pago en OXXO, transferencia o tarjeta.</span></div>`}
+  ${t||!S.rol?fila('Trabajador Verificado','$49 al mes','Dile Jalo a todas las obras y recibe avisos primero. Fundadores: gratis hasta el 30 de abril de 2027.',t,fundadorVigente()?'':'trabajador',49):''}
+  ${!t?fila('Contratista',`$${pc} al mes`,`Contacto directo con todos los verificados y vacantes ilimitadas. 30 días gratis desde tu primera vacante.${pc<299?' Precio de fundador si pagas antes del 31 de marzo; después $299.':''}`,S.rol==='patron','contratista',pc)+fila('Constructora','$799 al mes','Para empresas con varias obras a la vez.',false,'constructora',799)+fila('Particular','$149 por vacante','Para arreglar tu casa o local. La primera vacante es gratis. Cada pago cubre 30 días.',false,'particular',149):''}
+  ${SRV?(S.user?'':`<button type="button" class="btn" ${click(()=>go('entrar'))}>Entra para pagar</button>`):`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar un plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${WA_ICO}Activar un plan por WhatsApp</a>`}
+  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
+  <span class="muted" style="font-size:12px;text-align:center">${SRV?'Pagas con Mercado Pago: tarjeta, OXXO o transferencia. Tu plan se activa solo al confirmarse el pago.':'Pago en OXXO, transferencia o tarjeta.'}</span></div>`}
 
 function cuenta(){if(!S.user)return entrarV();const c=S.contacto||{};
  return `<div class="body" style="gap:12px">
   <div class="card"><div style="font-weight:700">${esc(c.nombre||S.user.displayName||'')}</div><div class="muted" style="font-size:14px">${esc(S.user.email||'')}</div><div class="muted" style="font-size:12px;margin-top:4px;word-break:break-all">ID de usuario: <span style="user-select:all">${esc(S.user.uid)}</span></div>
    ${S.perfil?`<div style="margin-top:8px;font-size:14px">Trabajador · ${S.perfil.ine?'<span class="ok">INE verificada</span>':'<span style="color:#9A3412;font-weight:700">INE pendiente</span>'}</div>`:''}
-   ${S.patron?`<div style="margin-top:8px;font-size:14px">Patrón · ${esc(S.patron.tipo)}</div>`:''}</div>
+   ${S.patron?`<div style="margin-top:8px;font-size:14px">Patrón · ${esc(S.patron.tipo)}${S.patron.ine?' · <span class="ok">INE verificada</span>':''}</div>`:''}
+   ${planVigente()?`<div style="margin-top:8px;font-size:14px">Plan activo hasta el ${S.plan.hasta.toDate().toLocaleDateString('es-MX')}</div>`:''}</div>
+  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
   ${S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>Editar mi perfil de trabajador</button>`:''}
-  ${S.perfil&&!S.perfil.ine?`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, soy ${c.nombre||''}. Aquí va mi INE para verificar mi perfil de Hay Jale.`)}" target="_blank" rel="noopener">${WA_ICO}Mandar mi INE por WhatsApp</a>`:''}
+  ${(S.perfil&&!S.perfil.ine)||(SRV&&S.patron&&!S.patron.ine&&!S.perfil)?ineBtn(c.nombre||''):''}
   ${S.patron?`<button type="button" class="tog" ${click(()=>go('regPatron'))}>Editar datos de mi empresa</button>`:''}
   ${!S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>También busco jale: crear perfil de trabajador</button>`:''}
   ${!S.patron?`<button type="button" class="tog" ${click(()=>go('regPatron'))}>También ocupo gente: registrar mi empresa</button>`:''}
@@ -495,6 +524,7 @@ if(auth){
   const antes=S.user;await cargarCuenta(u).catch(e=>{console.error(e)});
   if(u&&!antes&&(S.screen==='entrar'||S.quiere)){S.hist=['inicio'];S.screen=siguienteTrasEntrar();S.busy=false;render();cargar(S.screen)}
   else render();
+  if(u&&!antes)revisarRegreso();
  });
 }
 window.__S=S;

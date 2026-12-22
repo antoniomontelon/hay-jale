@@ -10,3 +10,7 @@ export const firebaseConfig = {
 };
 // WhatsApp de Hay Jale (10 dígitos, con 52 adelante), a donde los usuarios mandan su INE y piden activar su plan.
 export const WHATSAPP_HAYJALE = "523121957772";
+
+// Dirección del servidor de Hay Jale en Cloudflare (verifica INE y cobra planes).
+// Mientras diga PENDIENTE, la app usa WhatsApp para INE y pagos.
+export const SERVIDOR_URL = "PENDIENTE";
