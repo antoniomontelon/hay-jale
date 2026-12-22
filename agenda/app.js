@@ -23,7 +23,7 @@ const TODAY=ymd(new Date());
 /* ---------- usuarios, roles, sucursales ---------- */
 const USERS={'u-antonio':{n:'Antonio M',r:'admin'},'u-karla':{n:'Karla (ventas)',r:'admin'},'u-sergio':{n:'Sergio',r:'operativo'},'u-josue':{n:'Josué',r:'operativo'},'u-ferchi':{n:'Ferchi',r:'operativo'}};
 const SUCS=['Colima','Manzanillo'];
-const TABS=[['agenda','Agenda','all'],['finanzas','Ingresos / egresos','admin'],['cotizador','Cotizador','all'],['ventas','Ventas','admin'],['stock','Stock','all'],['deudores','Deudores','admin'],['cfe','Trámites CFE','all'],['productos','Productos','admin']];
+const TABS=[['agenda','Agenda','all'],['finanzas','Ingresos / egresos','admin'],['cotizador','Cotizador','all'],['ventas','Ventas','admin'],['stock','Stock','all'],['deudores','Deudores','admin'],['cfe','Trámites CFE','all'],['mant','Mantenimiento','all'],['productos','Productos','admin']];
 let me=store.get('sic-me','u-antonio');if(!USERS[me])me='u-antonio';
 let suc=store.get('sic-suc','');
 const isAdmin=()=>USERS[me].r==='admin';
@@ -118,13 +118,13 @@ let DB=store.get(KEY,null);if(!DB||!DB.prods){DB=sample();store.set(KEY,DB)}
 let bc=null;try{bc=new BroadcastChannel(KEY)}catch{}
 bc&&(bc.onmessage=()=>{DB=store.get(KEY,DB);renderAll()});
 function persist(){if(!store.set(KEY,DB))toast('El almacenamiento del navegador está lleno. Borra algunas fotos.');bc?.postMessage(1);renderAll()}
-const LABELS={citas:{fecha:'Fecha',hora:'Hora',tipo:'Tipo',folio:'Folio',estado:'Estado',cliente:'Cliente',telefono:'Teléfono',tecnicos:'Técnicos',domicilio:'Domicilio',servicio:'Servicio',costo:'Costo',anticipo:'Anticipo',finiquito:'Finiquito',notas:'Notas'},
+const LABELS={equipos:{cliente:'Cliente',telefono:'Teléfono',equipo:'Equipo',descripcion:'Descripción',fechaInst:'Fecha de instalación',frecuencia:'Cada (meses)',proximo:'Próximo mantenimiento',avisado:'Último aviso'},citas:{equipo:'Equipo',detalle:'Detalle',fecha:'Fecha',hora:'Hora',tipo:'Tipo',folio:'Folio',estado:'Estado',cliente:'Cliente',telefono:'Teléfono',tecnicos:'Técnicos',domicilio:'Domicilio',servicio:'Servicio',costo:'Costo',anticipo:'Anticipo',finiquito:'Finiquito',notas:'Notas'},
   movs:{tipo:'Tipo',fecha:'Fecha',concepto:'Concepto',cliente:'Cliente',proveedor:'Proveedor',monto:'Monto',metodo:'Método de pago',finiquitado:'Finiquitado'},
   prods:{cat:'Categoría',nombre:'Nombre',precio:'Precio',unidad:'Unidad',mult:'Multiplicador'},
   stock:{prod:'Producto',tipo:'Tipo',cant:'Cantidad',fecha:'Fecha',persona:'Persona',notas:'Notas'},
   cfe:{cliente:'Cliente',ubic:'Ubicación',proyecto:'Proyecto',inst:'Instalación',fechaInst:'Fecha de instalación',pend:'Pendiente por hacer',etapa:'Etapa del trámite',estatus:'Estatus',fechaEnc:'Fecha de encendido'},
   cots:{cliente:'Cliente',total:'Total',estado:'Estado',vendedor:'Vendedor'}};
-const MODN={citas:'agenda',movs:'finanzas',prods:'productos',stock:'stock',cfe:'cfe',cots:'cotizador'};
+const MODN={citas:'agenda',movs:'finanzas',prods:'productos',stock:'stock',cfe:'cfe',cots:'cotizador',equipos:'mantenimiento'};
 const show=(k,v)=>v===true?'Sí':v===false?'No':k==='vendedor'?nm(v):k==='prod'?(DB.prods[v]?.nombre||v):/^(costo|anticipo|finiquito|monto|precio|total)$/.test(k)&&v!==''?money(v):/^fecha/.test(k)&&v?fmtD(v):String(v??'');
 function diff(col,a,b){const out=[];for(const[k,l]of Object.entries(LABELS[col]||{})){const x=a?.[k]??'',y=b[k]??'';if(String(x)!==String(y))out.push({campo:l,antes:x===''?'':show(k,x),despues:show(k,y)})}return out}
 function put(col,id,data,label,accion){
@@ -148,11 +148,13 @@ function route(){let h=location.hash.slice(1);if(!allowed(h))h='agenda';tab=h;
   for(const[k]of TABS)$('t-'+k).hidden=k!==tab;renderAll()}
 addEventListener('hashchange',route);
 function renderAll(){
-  const R={agenda:rAgenda,finanzas:rFin,cotizador:rCz,ventas:rVen,stock:rStock,deudores:rDeu,cfe:rCfe,productos:rProd};
+  const R={agenda:rAgenda,finanzas:rFin,cotizador:rCz,ventas:rVen,stock:rStock,deudores:rDeu,cfe:rCfe,mant:rMant,productos:rProd};
   R[tab]?.();rHistBadge();
 }
 $('asUser').innerHTML=Object.entries(USERS).map(([k,u])=>`<option value="${k}"${k===me?' selected':''}>${esc(u.n)} · ${u.r==='admin'?'Administrador':'Operativo'}</option>`).join('');
-$('asUser').onchange=()=>{me=$('asUser').value;store.set('sic-me',me);setWho();route();toast('Ahora usas el sistema como '+USERS[me].n+(isAdmin()?' (administrador)':' (operativo: no ve finanzas, ventas, deudores ni productos)'))};
+$('asUser').onchange=()=>{me=$('asUser').value;store.set('sic-me',me);
+
+setWho();route();toast('Ahora usas el sistema como '+USERS[me].n+(isAdmin()?' (administrador)':' (operativo: no ve finanzas, ventas, deudores ni productos)'))};
 function setWho(){$('who').textContent=USERS[me].n+' · '+(isAdmin()?'Administrador':'Operativo')}
 $('suc').innerHTML='<option value="">Todas las sucursales</option>'+SUCS.map(s=>`<option${s===suc?' selected':''}>${s}</option>`).join('');
 $('suc').onchange=()=>{suc=$('suc').value;store.set('sic-suc',suc);renderAll()};
@@ -160,13 +162,13 @@ $('bReset').onclick=()=>{DB=sample();store.set('agp-seen2',{});seen={};histSeen=
 
 /* ---------- historial ---------- */
 let histSeen=store.get('sic-hseen',0);
-const MODL={agenda:'Agenda',finanzas:'Ingresos/egresos',productos:'Productos',stock:'Stock',cfe:'Trámites CFE',cotizador:'Cotizador'};
+const MODL={agenda:'Agenda',finanzas:'Ingresos/egresos',productos:'Productos',stock:'Stock',cfe:'Trámites CFE',cotizador:'Cotizador',mantenimiento:'Mantenimiento'};
 const hList=()=>Object.values(DB.hist).sort((a,b)=>b.at-a.at);
-function li(x){const what={crear:'creó',borrar:'eliminó',mover:'movió',editar:'modificó',vender:'registró la venta de',perder:'marcó como perdida'}[x.accion]||'modificó';
+function li(x){const what={crear:'creó',borrar:'eliminó',mover:'movió',editar:'modificó',vender:'registró la venta de',servicio:'registró servicio de',avisar:'mandó aviso a',perder:'marcó como perdida'}[x.accion]||'modificó';
   return `<li class="${x.by!==me&&x.at>histSeen?'new':''}"><b>${esc(nm(x.by))}</b> ${what} <b>${esc(x.label)}</b> <span class="pill">${esc(MODL[x.mod]||x.mod)}</span><div class="m">${esc(ago(x.at))}</div>
   ${x.cambios?.length?`<ul class="ch">${x.cambios.map(c=>`<li>${esc(c.campo)}: ${c.antes?`<s>${esc(c.antes)}</s> → `:''}<ins>${esc(c.despues===''?'(vacío)':c.despues)}</ins></li>`).join('')}</ul>`:''}</li>`}
-function rHistBadge(){const n=hList().filter(x=>x.by!==me&&x.at>histSeen&&(isAdmin()||['agenda','stock','cfe'].includes(x.mod))).length;$('nHist').hidden=!n;$('nHist').textContent=n}
-$('bHist').onclick=()=>{$('hList').innerHTML=hList().filter(x=>isAdmin()||['agenda','stock','cfe'].includes(x.mod)).slice(0,300).map(li).join('')||'<li>Sin cambios.</li>';$('hdlg').showModal();histSeen=Date.now();store.set('sic-hseen',histSeen);rHistBadge()};
+function rHistBadge(){const n=hList().filter(x=>x.by!==me&&x.at>histSeen&&(isAdmin()||['agenda','stock','cfe','mantenimiento'].includes(x.mod))).length;$('nHist').hidden=!n;$('nHist').textContent=n}
+$('bHist').onclick=()=>{$('hList').innerHTML=hList().filter(x=>isAdmin()||['agenda','stock','cfe','mantenimiento'].includes(x.mod)).slice(0,300).map(li).join('')||'<li>Sin cambios.</li>';$('hdlg').showModal();histSeen=Date.now();store.set('sic-hseen',histSeen);rHistBadge()};
 $('hX').onclick=()=>$('hdlg').close();
 
 /* ---------- formulario genérico ---------- */
@@ -190,7 +192,7 @@ $('gDel').onclick=()=>{if($('gDel').dataset.s!=='1'){$('gDel').dataset.s='1';$('
 function shrink(file,max=720){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.62))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
 
 /* ===================== AGENDA ===================== */
-let week=monday(new Date()),editing=null,draftEv=[],draftVf=[];
+let week=monday(new Date()),editing=null,draftEv=[],draftVf=[],curRef='';
 let view=store.get('agp-view',innerWidth<700?'list':'week');
 let seen=store.get('agp-seen2',{});
 const splitT=s=>String(s||'').split(/\s*(?:\/|,|\sy\s)\s*/i).map(x=>x.trim()).filter(Boolean);
@@ -227,9 +229,9 @@ function rAgenda(){
   $('stats').innerHTML=`<span><b>${act.length}</b> citas esta semana</span><span><b>${act.filter(c=>c.tipo==='Levantamiento').length}</b> levantamientos</span><span><b>${act.filter(c=>c.estado==='Terminado').length}</b> terminadas</span>`+(isAdmin()?`<span><b>${money(act.reduce((s,c)=>s+(+c.costo||0),0))}</b> en proyectos</span>`:'');
 }
 function nextFolio(){let n=0;for(const c of Object.values(DB.citas)){const m=String(c.folio||'').match(/(\d+)\s*$/);if(m)n=Math.max(n,+m[1])}return'F-'+String(n+1).padStart(4,'0')}
-const CF=['fecha','hora','tipo','estado','folio','tecnicos','cliente','telefono','domicilio','servicio','costo','anticipo','finiquito','notas'];
+const CF=['equipo','detalle','fecha','hora','tipo','estado','folio','tecnicos','cliente','telefono','domicilio','servicio','costo','anticipo','finiquito','notas'];
 function openCita(id,preset){
-  const c=id?DB.citas[id]:{fecha:preset?.f||TODAY,hora:String(preset?.h??9).padStart(2,'0')+':00',estado:'Pendiente',tipo:'Instalación'};if(!c)return;
+  const c=id?DB.citas[id]:{fecha:preset?.f||TODAY,hora:String(preset?.h??9).padStart(2,'0')+':00',estado:'Pendiente',tipo:'Instalación',...(preset?.data||{})};if(!c)return;curRef=c.equipoRef||'';
   editing=id||null;draftEv=[...(c.ev||[])];draftVf=[...(c.fotos||[])];
   if(id){seen[id]=Date.now();store.set('agp-seen2',seen)}
   $('dTitle').textContent=id?(c.cliente||'Cita'):'Nueva cita';
@@ -238,17 +240,28 @@ function openCita(id,preset){
   for(const k of['costo','anticipo','finiquito'])$('f_'+k).closest('label').hidden=!isAdmin();
   $('bSaldo').closest('.mrow').hidden=!isAdmin();
   $('dDel').hidden=!id;$('dDone').hidden=c.estado==='Terminado';
-  calc();links();drawEv();drawVf();$('vfNota').value='';
+  calc();links();drawEv();drawVf();tipoUI();
   const hs=hList().filter(x=>x.mod==='agenda'&&x.ref===id);
   $('dHist').innerHTML=id?`<h3 class="sub">Historial de esta cita</h3><ul class="log">${hs.map(li).join('')||'<li class="m">Sin cambios.</li>'}</ul>`:'';
   $('dlg').showModal();rAgenda();
 }
-function drawEv(){$('evG').innerHTML=draftEv.map((e,i)=>`<figure><img src="${esc(e.src)}" alt="${esc(e.t)}"><figcaption>${esc(e.t)}</figcaption><button type="button" data-rm="${i}">Quitar</button></figure>`).join('')||'<p class="note" style="margin:0">Aún no hay fotos.</p>'}
-function drawVf(){$('vfG').innerHTML=draftVf.map((e,i)=>`<figure><img src="${esc(e.src)}" alt="${esc(e.t)}"><figcaption><b>${esc(e.t)}</b>${e.nota?' · '+esc(e.nota):''}<br>${esc(nm(e.by))}, ${esc(ago(e.at))}</figcaption>${e.by===me||isAdmin()?`<button type="button" data-rmv="${i}">Quitar</button>`:''}</figure>`).join('')||'<p class="note" style="margin:0">Aún no hay fotos de la visita.</p>'}
-$('vfFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{draftVf.push({t:$('vfTipo').value,nota:$('vfNota').value.trim(),src:await shrink(f),at:Date.now(),by:me})}catch{toast('No se pudo leer una foto')}}drawVf();toast('Fotos agregadas. Toca Guardar para que las vea el equipo.')});
-$('vfG').addEventListener('click',e=>{const b=e.target.closest('[data-rmv]');if(b){draftVf.splice(+b.dataset.rmv,1);drawVf()}});
-$('evFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{draftEv.push({t:$('evTipo').value,src:await shrink(f),at:Date.now(),by:me})}catch{toast('No se pudo leer una foto')}}drawEv()});
-$('evG').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){draftEv.splice(+b.dataset.rm,1);drawEv()}});
+function figs(arr,kind){return arr.map((e,i)=>`<figure><img src="${esc(e.src)}" alt="${esc(e.t)}"><figcaption><b>${esc(e.t)}</b> · ${esc(nm(e.by))}, ${esc(ago(e.at||Date.now()))}<textarea rows="2" data-cap="${kind}:${i}" placeholder="Describe la foto: condiciones, qué se ve, qué falta…" aria-label="Comentario de la foto">${esc(e.nota||'')}</textarea></figcaption>${e.by===me||isAdmin()?`<button type="button" data-rmf="${kind}:${i}">Quitar</button>`:''}</figure>`).join('')}
+function drawEv(){$('evG').innerHTML=figs(draftEv,'ev')||'<p class="note" style="margin:0">Aún no hay fotos.</p>'}
+function drawVf(){$('vfG').innerHTML=figs(draftVf,'vf')||'<p class="note" style="margin:0">Aún no hay fotos de la visita.</p>'}
+function savePhotos(silent){if(!editing)return;const c=DB.citas[editing];if(!c)return;
+  if(silent){c.ev=draftEv.map(x=>({...x}));c.fotos=draftVf.map(x=>({...x}));c.updatedBy=me;c.updatedAt=Date.now();persist()}
+  else put('citas',editing,{ev:draftEv.map(x=>({...x})),fotos:draftVf.map(x=>({...x}))},c.cliente)}
+async function addPhotos(files,arr,tipo){for(const f of files){try{arr.push({t:tipo,nota:'',src:await shrink(f),at:Date.now(),by:me})}catch{toast('No se pudo leer una foto')}}}
+$('vfFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';await addPhotos(fs,draftVf,$('vfTipo').value);drawVf();savePhotos();toast(editing?'Fotos guardadas. Escribe abajo de cada una qué se ve.':'Fotos agregadas. Se guardan al crear la cita.')});
+$('evFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';await addPhotos(fs,draftEv,$('evTipo').value);drawEv();savePhotos();if(editing)toast('Fotos guardadas')});
+for(const g of['evG','vfG']){
+  $(g).addEventListener('click',e=>{const b=e.target.closest('[data-rmf]');if(!b)return;const[k,i]=b.dataset.rmf.split(':');(k==='ev'?draftEv:draftVf).splice(+i,1);k==='ev'?drawEv():drawVf();savePhotos()});
+  $(g).addEventListener('input',e=>{const t=e.target.closest('[data-cap]');if(!t)return;const[k,i]=t.dataset.cap.split(':');(k==='ev'?draftEv:draftVf)[+i].nota=t.value});
+  $(g).addEventListener('change',e=>{const t=e.target.closest('[data-cap]');if(!t)return;savePhotos(true);if(editing){t.insertAdjacentHTML('afterend','<span class="saved">Comentario guardado</span>');setTimeout(()=>t.nextElementSibling?.classList.contains('saved')&&t.nextElementSibling.remove(),2000)}});
+}
+function tipoUI(){const t=$('f_tipo').value;const show=t==='Revisión'||t==='Garantía';$('lDetalle').hidden=!show;$('lDetT').textContent=t==='Garantía'?'Detalle de la garantía (qué falla, qué cubre, equipo y fecha de compra)':'Detalle de la revisión (qué se va a revisar o qué reporta el cliente)';
+  const eq=$('f_equipo').value||detectEq($('f_servicio').value);$('eqNote').textContent=t==='Instalación'?'Al terminarla entra a la bitácora como '+eq+', con mantenimiento cada '+(EQF[eq]||12)+' meses.':curRef?'Ligada a la bitácora de mantenimiento.':''}
+$('f_tipo').addEventListener('change',tipoUI);$('f_equipo').addEventListener('change',tipoUI);$('f_servicio').addEventListener('input',tipoUI);
 function calc(){const v=k=>+$('f_'+k).value||0,s=v('costo')-v('anticipo')-v('finiquito');$('money').innerHTML=`Pagado: <b>${money(v('anticipo')+v('finiquito'))}</b> de ${money(v('costo'))} · Saldo: <b style="color:${s>0?'var(--hot)':'var(--ok)'}">${money(s)}</b>`}
 function links(){
   const tel=$('f_telefono').value.replace(/\D/g,''),dom=$('f_domicilio').value.trim();let h='';
@@ -264,8 +277,9 @@ $('bSaldo').onclick=()=>{const v=k=>+$('f_'+k).value||0;if(!v('costo')){toast('P
 $('frm').addEventListener('submit',e=>{e.preventDefault();
   const d={};for(const k of CF){let v=$('f_'+k).value.trim();if(['costo','anticipo','finiquito'].includes(k))v=v===''?'':Number(v);d[k]=v}
   if(!d.cliente||!d.fecha||!d.hora){toast('Falta fecha, hora o cliente');return}
-  if(e.submitter?.id==='dDone')d.estado='Terminado';if(!editing&&!d.folio)d.folio=nextFolio();d.ev=draftEv;d.fotos=draftVf;
-  const id=put('citas',editing,d,d.cliente);seen[id]=Date.now();store.set('agp-seen2',seen);$('dlg').close();toast(editing?'Cambios guardados':'Cita creada')});
+  if(e.submitter?.id==='dDone')d.estado='Terminado';if(!editing&&!d.folio)d.folio=nextFolio();d.ev=draftEv;d.fotos=draftVf;if(curRef)d.equipoRef=curRef;
+  const was=editing?DB.citas[editing]?.estado:'';const id=put('citas',editing,d,d.cliente);
+  if(d.estado==='Terminado'&&was!=='Terminado'){if(d.tipo==='Instalación')eqFromCita(id);else if(d.equipoRef)servDone(d.equipoRef,d.fecha,d.tipo,d.detalle||d.notas||d.servicio)}seen[id]=Date.now();store.set('agp-seen2',seen);$('dlg').close();toast(editing?'Cambios guardados':'Cita creada')});
 $('dX').onclick=$('dCancel').onclick=()=>$('dlg').close();
 $('dDel').onclick=()=>{if($('dDel').dataset.s!=='1'){$('dDel').dataset.s='1';$('dDel').textContent='Toca otra vez';setTimeout(()=>{$('dDel').dataset.s='';$('dDel').textContent='Eliminar'},4000);return}$('dDel').dataset.s='';$('dDel').textContent='Eliminar';const c=DB.citas[editing];del('citas',editing,c?.cliente);$('dlg').close();toast('Cita eliminada')};
 $('dOrden').onclick=()=>{const g=k=>$('f_'+k).value;
@@ -497,5 +511,70 @@ function sheet(title,html){$('pTitle').textContent=title;$('pBody').innerHTML=`<
 $('pX').onclick=()=>$('pdlg').close();
 $('pPrint').onclick=()=>{$('printArea').innerHTML=$('pBody').innerHTML;window.print()};
 
+
+/* ===================== MANTENIMIENTO (bitácora) ===================== */
+const EQF={'Paneles solares':6,'Clima (minisplit)':6,'Bomba de calor':12,'Otro':12};
+const addMonths=(s,n)=>{const d=parse(s);const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+(+n||0));d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return ymd(d)};
+const detectEq=t=>/clima|minisplit|mini split|aire/i.test(t)?'Clima (minisplit)':/bomba/i.test(t)?'Bomba de calor':/panel|fotovolt|inversor|solar/i.test(t)?'Paneles solares':'Otro';
+function sampleEquipos(){const E={};const t=Date.now();
+  const L=[['Laura Méndez Torres','312 555 0101','Av. Las Palmas #120, Col. Centro','Paneles solares','6 paneles con inversor 3.6 kW',-170],
+   ['Víctor Salinas','312 555 0130','Colima','Paneles solares','14 paneles con inversor 8 kW',-200],
+   ['Sonia Ramírez','314 555 0131','Manzanillo','Clima (minisplit)','2 minisplits inverter 1.5 ton',-176],
+   ['Iliana Vázquez','312 555 0132','Colima','Paneles solares','10 paneles con inversor 5 kW',-150],
+   ['Hotel Brisas del Mar','314 555 0133','Manzanillo','Bomba de calor','Bomba de calor para alberca 25 kW',-340],
+   ['Rosa Elena Pinto','312 555 0134','Villa de Álvarez','Clima (minisplit)','Minisplit 1 ton',-60],
+   ['Alma Mendívil','315 555 0135','Melaque, Jal.','Paneles solares','12 paneles con inversor 6 kW',-120],
+   ['Gimnasio Fuerza','312 555 0136','Colima','Bomba de calor','Bomba de calor para regaderas',-30]];
+  L.forEach(([cliente,telefono,domicilio,equipo,descripcion,dd],i)=>{const f=ymd(new Date(t+dd*86400000));const fr=EQF[equipo];
+    E['e'+i]={cliente,telefono,domicilio,equipo,descripcion,fechaInst:f,frecuencia:fr,ultimo:f,proximo:addMonths(f,fr),servicios:[{fecha:f,tipo:'Instalación',nota:descripcion,by:'u-antonio'}],avisadoPara:'',avisado:'',suc:/Manzanillo|Melaque/.test(domicilio)?'Manzanillo':'Colima',by:'u-antonio',at:t}});
+  return E}
+if(!DB.equipos){DB.equipos=sampleEquipos();store.set(KEY,DB)}
+function eqFromCita(cid){const c=DB.citas[cid];if(!c)return;
+  if(Object.values(DB.equipos).some(e=>e.citaRef===cid))return;
+  const equipo=c.equipo||detectEq((c.servicio||'')+' '+(c.notas||''));const fr=EQF[equipo]||12;
+  put('equipos',null,{cliente:c.cliente,telefono:c.telefono||'',domicilio:c.domicilio||'',equipo,descripcion:c.servicio||'',fechaInst:c.fecha,frecuencia:fr,ultimo:c.fecha,proximo:addMonths(c.fecha,fr),servicios:[{fecha:c.fecha,tipo:'Instalación',nota:c.servicio||'',by:me}],avisadoPara:'',avisado:'',citaRef:cid,suc:c.suc},c.cliente+' · '+equipo);
+  setTimeout(()=>toast('Instalación terminada y agregada a la bitácora. Próximo mantenimiento: '+fmtD(addMonths(c.fecha,fr))),80)}
+function servDone(eid,fecha,tipo,nota){const e=DB.equipos[eid];if(!e)return;
+  put('equipos',eid,{ultimo:fecha,proximo:addMonths(fecha,e.frecuencia),servicios:[...(e.servicios||[]),{fecha,tipo,nota,by:me}],avisadoPara:''},e.cliente+' · '+e.equipo,'servicio');
+  setTimeout(()=>toast('Servicio registrado en la bitácora. Próximo: '+fmtD(addMonths(fecha,e.frecuencia))),80)}
+const eqSt=e=>{const d=daysBetween(TODAY,e.proximo);return d<0?['Vencido','p-red',d]:d<=30?['Próximo','p-amb',d]:['Al día','p-ok',d]};
+function waMsg(e){const tel=String(e.telefono||'').replace(/\D/g,'');if(tel.length<10)return'';
+  const txt='Hola '+e.cliente.split(' ')[0]+', le saluda SICOL. A su '+e.equipo.toLowerCase().replace(' (minisplit)','')+' ('+e.descripcion+') instalado el '+fechaLarga(e.fechaInst)+' le toca su mantenimiento '+(daysBetween(TODAY,e.proximo)<0?'desde el '+fechaLarga(e.proximo):'el '+fechaLarga(e.proximo))+'. Le recomendamos hacerlo cada '+e.frecuencia+' meses para que siga rindiendo y conserve su garantía. ¿Le agendamos una visita?';
+  return'https://wa.me/'+(tel.length===10?'52'+tel:tel)+'?text='+encodeURIComponent(txt)}
+let mFil='';
+function rMant(){const q=$('mQ').value.trim().toLowerCase();const all=Object.entries(DB.equipos).map(([id,e])=>({...e,id})).filter(sucOk);
+  const st=all.map(e=>eqSt(e));
+  $('mK').innerHTML=`<div class="kpi r"><span>Mantenimientos vencidos</span><b>${st.filter(s=>s[0]==='Vencido').length}</b></div><div class="kpi"><span>Toca en los próximos 30 días</span><b>${st.filter(s=>s[0]==='Próximo').length}</b></div><div class="kpi g"><span>Al día</span><b>${st.filter(s=>s[0]==='Al día').length}</b></div><div class="kpi"><span>Equipos en bitácora</span><b>${all.length}</b></div>`;
+  const av=all.filter(e=>daysBetween(TODAY,e.proximo)<=7&&e.avisadoPara!==e.proximo).sort((a,b)=>a.proximo.localeCompare(b.proximo));
+  $('mN').hidden=!av.length;$('mN').textContent=av.length;
+  $('mAv').innerHTML=av.map(e=>{const u=waMsg(e),[s,c,d]=eqSt(e);return`<div class="av"><span><b>${esc(e.cliente)}</b> · ${esc(e.equipo)}<br><span class="pill ${c}">${d<0?'vencido hace '+(-d)+' días':'en '+d+' días'}</span> ${esc(e.telefono||'sin teléfono')}</span>${u?`<a class="wa" href="${esc(u)}" target="_blank" rel="noopener" data-avis="${esc(e.id)}">Mandar aviso por WhatsApp</a>`:''}<button type="button" class="sm" data-agm="${esc(e.id)}">Agendar servicio</button></div>`}).join('')||'<p class="note" style="margin:0">No hay avisos pendientes. 👍</p>';
+  const F=[['','Todos'],['Vencido','Vencidos'],['Próximo','Próximos 30 días'],['Al día','Al día'],...Object.keys(EQF).map(k=>[k,k])];
+  $('mChips').innerHTML=F.map(([k,l])=>`<button type="button" data-mf="${esc(k)}" aria-pressed="${mFil===k}">${l}</button>`).join('');
+  const rows=all.filter(e=>(!mFil||eqSt(e)[0]===mFil||e.equipo===mFil)&&(e.cliente+' '+e.descripcion).toLowerCase().includes(q)).sort((a,b)=>a.proximo.localeCompare(b.proximo));
+  $('mTab').innerHTML='<thead><tr><th>Cliente</th><th>Equipo</th><th>Instalado</th><th>Último servicio</th><th>Próximo</th><th>Estado</th><th>Último aviso</th><th></th></tr></thead><tbody>'+(rows.map(e=>{const[s,c,d]=eqSt(e);const u=waMsg(e);return`<tr><td><b>${esc(e.cliente)}</b><br><span class="note" style="margin:0">${esc(e.telefono||'')}</span></td><td>${esc(e.equipo)}<br><span class="note" style="margin:0">${esc(e.descripcion)}</span></td><td>${fmtS(e.fechaInst)}</td><td>${fmtS(e.ultimo)}</td><td><b>${fmtS(e.proximo)}</b><br><span class="note" style="margin:0">cada ${e.frecuencia} meses</span></td><td><span class="pill ${c}">${s}</span></td><td>${e.avisado?fmtS(e.avisado):'—'}</td><td>${u?`<a class="sm" style="color:#1f9d55;font-weight:700;font-size:13px" href="${esc(u)}" target="_blank" rel="noopener" data-avis="${esc(e.id)}">Avisar</a> `:''}<button type="button" class="sm" data-agm="${esc(e.id)}">Agendar</button> <button type="button" class="sm" data-svm="${esc(e.id)}">Servicio hecho</button> <button type="button" class="sm" data-edm="${esc(e.id)}">Ver</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Sin equipos.</td></tr>')+'</tbody>'}
+$('mQ').addEventListener('input',rMant);
+$('mChips').addEventListener('click',e=>{const b=e.target.closest('[data-mf]');if(b){mFil=b.dataset.mf;rMant()}});
+$('t-mant').addEventListener('click',e=>{
+  const a=e.target.closest('[data-avis]');if(a){const x=DB.equipos[a.dataset.avis];setTimeout(()=>put('equipos',a.dataset.avis,{avisado:TODAY,avisadoPara:x.proximo},x.cliente+' · aviso de mantenimiento','avisar'),400);return}
+  const g=e.target.closest('[data-agm]');if(g){const x=DB.equipos[g.dataset.agm];location.hash='agenda';setTimeout(()=>openCita(null,{f:x.proximo<TODAY?TODAY:x.proximo,h:9,data:{tipo:'Mantenimiento',cliente:x.cliente,telefono:x.telefono,domicilio:x.domicilio,servicio:'Mantenimiento de '+x.equipo.toLowerCase()+': '+x.descripcion,equipo:x.equipo,equipoRef:g.dataset.agm}}),50);return}
+  const s=e.target.closest('[data-svm]');if(s){openForm('Registrar servicio hecho',[{k:'fecha',l:'Fecha del servicio',t:'date',req:1},{k:'tipo',l:'Tipo',t:'select',o:['Mantenimiento','Revisión','Garantía','Limpieza']},{k:'nota',l:'Qué se hizo',t:'area'}],{fecha:TODAY,tipo:'Mantenimiento'},o=>{servDone(s.dataset.svm,o.fecha,o.tipo,o.nota)});return}
+  const d=e.target.closest('[data-edm]');if(d)openEq(d.dataset.edm)});
+function openEq(id){const x=id?DB.equipos[id]:{equipo:'Paneles solares',fechaInst:TODAY,frecuencia:6};
+  openForm(id?x.cliente:'Agregar equipo',[{k:'cliente',l:'Cliente',w:1,req:1},{k:'telefono',l:'Teléfono',t:'tel'},{k:'domicilio',l:'Domicilio'},{k:'equipo',l:'Equipo',t:'select',o:Object.keys(EQF)},{k:'descripcion',l:'Descripción (modelo, capacidad)'},{k:'fechaInst',l:'Fecha de instalación',t:'date',req:1},{k:'frecuencia',l:'Mantenimiento cada (meses)',t:'number',req:1},
+    ...(id?[{k:'_h',t:'html',h:'<h3 class="sub" style="margin:4px 0">Servicios realizados</h3><ul class="log">'+(x.servicios||[]).slice().reverse().map(s=>`<li><b>${esc(s.tipo)}</b> · ${esc(fmtD(s.fecha))} · ${esc(nm(s.by))}<div class="m">${esc(s.nota||'')}</div></li>`).join('')+'</ul>'}]:[])],x,
+    o=>{if(!o.cliente)return false;if(!o.frecuencia)o.frecuencia=EQF[o.equipo]||12;const ult=id?x.ultimo:o.fechaInst;o.proximo=addMonths(ult||o.fechaInst,o.frecuencia);if(!id){o.ultimo=o.fechaInst;o.servicios=[{fecha:o.fechaInst,tipo:'Instalación',nota:o.descripcion,by:me}];o.avisadoPara=''}put('equipos',id,o,o.cliente+' · '+o.equipo);toast('Guardado')},id&&isAdmin()?()=>del('equipos',id,x.cliente):null)}
+$('bEq').onclick=()=>openEq(null);
+
+/* ---------- visor de fotos ---------- */
+let zList=[],zI=0,zZ=1;
+function zShow(){const it=zList[zI];if(!it)return;$('zImg').src=it.src;$('zCap').textContent=(zI+1)+' de '+zList.length+(it.cap?' · '+it.cap:'');zSet(1);$('zPrev').disabled=zI===0;$('zNext').disabled=zI>=zList.length-1}
+function zSet(z){zZ=Math.max(1,Math.min(5,z));const w=$('zWrap'),im=$('zImg');w.classList.toggle('big',zZ>1);im.style.width=zZ>1?(zZ*100)+'%':''}
+document.addEventListener('click',e=>{const im=e.target.closest('.evg img, .sheet .ph img');if(!im)return;const box=im.closest('.evg, .ph');const imgs=[...box.querySelectorAll('img')];
+  zList=imgs.map(x=>({src:x.src,cap:[x.closest('figure')?.querySelector('figcaption b')?.textContent||x.alt,x.closest('figure')?.querySelector('textarea')?.value].filter(Boolean).join(': ')}));zI=imgs.indexOf(im);$('zdlg').showModal();zShow()});
+$('zX').onclick=()=>$('zdlg').close();$('zPlus').onclick=()=>zSet(zZ+0.75);$('zMinus').onclick=()=>zSet(zZ-0.75);
+$('zPrev').onclick=()=>{if(zI>0){zI--;zShow()}};$('zNext').onclick=()=>{if(zI<zList.length-1){zI++;zShow()}};
+$('zImg').addEventListener('click',()=>zSet(zZ>1?1:2.5));
+$('zdlg').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')$('zPrev').click();if(e.key==='ArrowRight')$('zNext').click();if(e.key==='+'||e.key==='=')zSet(zZ+0.75);if(e.key==='-')zSet(zZ-0.75)});
+$('zWrap').addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();zSet(zZ+(e.deltaY<0?0.25:-0.25))}},{passive:false});
 setWho();route();setInterval(()=>tab==='agenda'&&rAgenda(),60000);
 }

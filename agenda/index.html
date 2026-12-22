@@ -166,6 +166,22 @@ h3.sub{font-size:16px;margin:18px 0 6px}
 .items input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;width:100%;font-size:16px;background:var(--bg);text-align:center}
 .items .auto{font-size:12px;color:var(--ok);text-align:center}
 .sticky{position:sticky;top:10px}
+.evg img{cursor:zoom-in}
+.evg figcaption textarea{width:100%;margin-top:4px;border:1px solid var(--line);border-radius:6px;padding:6px;font:14px/1.35 Montserrat,sans-serif;resize:vertical;background:#fff;color:var(--ink)}
+.evg figcaption .saved{color:var(--ok);font-size:11px}
+dialog.zoom{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;background:#0d1217;color:#fff}
+.zbar{display:flex;gap:6px;align-items:center;padding:8px 10px;background:#0d1217}
+.zbar span{flex:1;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.zbar button{background:#1d2630;color:#fff;border-color:#33404d;min-width:44px;font-size:20px;padding:0 10px}
+.zbar #zX{font-size:15px}
+.zwrap{height:calc(100dvh - 60px);overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pan-x pan-y pinch-zoom}
+.zwrap.big{display:block}
+.zwrap img{max-width:100%;max-height:100%;cursor:zoom-in;display:block;margin:auto}
+.zwrap.big img{max-width:none;max-height:none;cursor:zoom-out}
+.avisos{border-color:var(--lime);background:var(--limez)}
+.av{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid #e3eec4;font-size:14px}
+.av>span{flex:1 1 240px}
+.av a.wa{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:8px;background:#1f9d55;color:#fff;font-weight:600;text-decoration:none}
 .flow{list-style:none;padding:0;margin:0 0 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;counter-reset:f}
 .flow li{counter-increment:f;background:var(--zone);border-radius:12px;padding:10px 12px 10px 46px;position:relative;font-size:13px;color:var(--mut)}
 .flow li::before{content:counter(f);position:absolute;left:12px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--lime);color:#fff;font-weight:700;display:grid;place-items:center;font-size:13px}
@@ -308,6 +324,16 @@ h3.sub{font-size:16px;margin:18px 0 6px}
 </section>
 
 <!-- PRODUCTOS -->
+<section class="tab" id="t-mant" hidden>
+  <div class="bar"><h2>Bitácora de mantenimiento</h2><input type="search" id="mQ" placeholder="Buscar cliente" aria-label="Buscar cliente"><button type="button" class="pri" id="bEq">+ Agregar equipo</button></div>
+  <p class="note" style="margin:0 0 12px">Cuando una instalación se marca como terminada, el equipo (paneles, clima o bomba de calor) entra solo a esta bitácora con su próximo mantenimiento. Al terminar una cita de mantenimiento, se reinicia el conteo.</p>
+  <div class="kpis" id="mK"></div>
+  <div class="panel avisos" style="margin-bottom:14px"><h3>Avisos para mandar <span class="badge" id="mN" hidden>0</span></h3><p class="note" style="margin:-4px 0 8px">Clientes a los que les toca mantenimiento en los próximos 7 días o ya se les pasó. Con un toque se abre WhatsApp con el mensaje escrito.</p><div id="mAv"></div>
+  <details class="note"><summary>¿Se puede mandar solo, sin tocar nada?</summary><p>Sí, en la versión con servidor. Cada mañana el sistema revisa la bitácora y manda el aviso por WhatsApp Business (o SMS) 7 días antes, sin que nadie lo toque, y aquí queda marcado como enviado. Esta demo es una página sin servidor, por eso aquí se manda con un toque.</p></details></div>
+  <div class="chips" id="mChips"></div>
+  <div class="scroll"><table class="stack" id="mTab"></table></div>
+</section>
+
 <section class="tab" id="t-productos" hidden>
   <div class="bar"><h2>Base de productos</h2><button type="button" class="pri" id="bProd">+ Producto</button></div>
   <p class="note" style="margin:0 0 10px">Aquí el administrador da de alta y cambia precios. El cotizador y el stock usan esta lista. "Por panel" multiplica por el número de paneles; "Por kit" calcula cuántos kits hacen falta.</p>
@@ -324,7 +350,7 @@ h3.sub{font-size:16px;margin:18px 0 6px}
         <div class="warn" id="warn" hidden></div>
         <label>Fecha<input id="f_fecha" type="date" required></label>
         <label>Hora<input id="f_hora" type="time" required step="900"></label>
-        <label>Tipo<select id="f_tipo"><option>Instalación</option><option>Levantamiento</option><option>Mantenimiento</option><option>Visita CFE</option></select></label>
+        <label>Tipo<select id="f_tipo"><option>Instalación</option><option>Levantamiento</option><option>Mantenimiento</option><option>Revisión</option><option>Garantía</option><option>Visita CFE</option></select></label>
         <label>Estado<select id="f_estado"><option>Pendiente</option><option>En proceso</option><option>Terminado</option><option>Cancelado</option></select></label>
         <label>Folio<input id="f_folio" placeholder="Se asigna solo"></label>
         <label>Técnicos<input id="f_tecnicos" list="dl_tec"></label>
@@ -332,7 +358,10 @@ h3.sub{font-size:16px;margin:18px 0 6px}
         <label>Teléfono<input id="f_telefono" type="tel"></label>
         <label>Domicilio<input id="f_domicilio"></label>
         <div class="links" id="links"></div>
+        <label class="w" id="lDetalle" hidden><span id="lDetT">Detalle</span><textarea id="f_detalle" rows="3" placeholder="Escribe lo que se necesite: qué falla, qué se revisó, qué cubre la garantía…"></textarea></label>
         <label class="w">Servicio a realizar<input id="f_servicio" list="dl_serv"></label>
+        <label>Equipo<select id="f_equipo"><option value="">Detectar solo</option><option>Paneles solares</option><option>Clima (minisplit)</option><option>Bomba de calor</option><option>Otro</option></select></label>
+        <div class="note" id="eqNote" style="align-self:center;margin:0"></div>
         <label>Costo del proyecto ($)<input id="f_costo" type="number" min="0" inputmode="decimal"></label>
         <label>Anticipo ($)<input id="f_anticipo" type="number" min="0" inputmode="decimal"></label>
         <label>Finiquito ($)<input id="f_finiquito" type="number" min="0" inputmode="decimal"></label>
@@ -340,7 +369,7 @@ h3.sub{font-size:16px;margin:18px 0 6px}
         <label class="w">Notas / material a llevar<textarea id="f_notas" rows="2"></textarea></label>
         <div class="ev">
           <h3>Evidencias previas a la instalación</h3>
-          <p class="note" style="margin:0">Fotos del levantamiento: centro de carga, losa, medidor, recorrido del cable.</p>
+          <p class="note" style="margin:0">Fotos del levantamiento: centro de carga, losa, medidor, recorrido del cable. Toca una foto para verla en grande.</p>
           <div class="upl" style="margin-top:8px">
             <select id="evTipo" aria-label="Tipo de foto" style="min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px"><option>Centro de carga</option><option>Losa / techo</option><option>Medidor</option><option>Recorrido de cable</option><option>Otra</option></select>
             <label class="btn">Subir fotos<input type="file" id="evFile" accept="image/*" multiple></label>
@@ -349,10 +378,9 @@ h3.sub{font-size:16px;margin:18px 0 6px}
         </div>
         <div class="ev v">
           <h3>Fotos de la visita / trabajo realizado</h3>
-          <p class="note" style="margin:0">Quien hizo la visita o el trabajo sube aquí sus fotos. Queda registrado quién las subió y cuándo.</p>
+          <p class="note" style="margin:0">Quien hizo la visita o el trabajo sube aquí sus fotos y escribe abajo de cada una qué se ve. Toca una foto para verla en grande. Se guarda al momento, con quién la subió y cuándo.</p>
           <div class="upl" style="margin-top:8px">
             <select id="vfTipo" aria-label="Tipo de foto" style="min-height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px"><option>Antes</option><option>Durante</option><option>Trabajo terminado</option><option>Visita técnica</option><option>Problema encontrado</option></select>
-            <input id="vfNota" placeholder="Comentario (opcional)" aria-label="Comentario" style="min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;flex:1 1 160px;font-size:16px">
             <label class="btn">Subir fotos<input type="file" id="vfFile" accept="image/*" multiple></label>
           </div>
           <div class="evg" id="vfG"></div>
@@ -386,6 +414,11 @@ h3.sub{font-size:16px;margin:18px 0 6px}
 <dialog id="pdlg">
   <div class="dlg-h"><h2 id="pTitle">Vista previa</h2><button type="button" id="pPrint">Imprimir / PDF</button><button type="button" id="pX">Cerrar</button></div>
   <div class="dlg-b" id="pBody"></div>
+</dialog>
+
+<dialog id="zdlg" class="zoom" aria-label="Foto">
+  <div class="zbar"><span id="zCap"></span><button type="button" id="zPrev" aria-label="Anterior">‹</button><button type="button" id="zMinus" aria-label="Alejar">−</button><button type="button" id="zPlus" aria-label="Acercar">+</button><button type="button" id="zNext" aria-label="Siguiente">›</button><button type="button" id="zX">Cerrar</button></div>
+  <div class="zwrap" id="zWrap"><img id="zImg" alt=""></div>
 </dialog>
 
 <dialog id="ldlg">
