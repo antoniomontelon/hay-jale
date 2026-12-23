@@ -21,7 +21,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';cle
 const TODAY=ymd(new Date());
 
 /* ---------- usuarios, roles, sucursales ---------- */
-const USERS={'u-antonio':{n:'Antonio M (dueño)',r:'general'},'u-karla':{n:'Karla',r:'admin'},'u-sergio':{n:'Sergio',r:'operativo'},'u-josue':{n:'Josué',r:'operativo'},'u-ferchi':{n:'Ferchi',r:'operativo'}};
+const USERS={'u-antonio':{n:'Antonio M (dueño)',r:'general'},'u-karla':{n:'Karla · Oficina 1',r:'admin'},'u-of2':{n:'Oficina 2',r:'admin'},'u-of3':{n:'Oficina 3',r:'admin'},'u-sergio':{n:'Sergio · Técnico 1',r:'operativo'},'u-josue':{n:'Josué · Técnico 2',r:'operativo'},'u-ferchi':{n:'Ferchi · Técnico 3',r:'operativo'},'u-t4':{n:'Técnico 4',r:'operativo'},'u-t5':{n:'Técnico 5',r:'operativo'}};
 const SUCS=['Colima','Manzanillo'];
 const TABS=[['agenda','Agenda','all'],['finanzas','Ingresos / egresos','tec'],['cotizador','Cotizador','admin'],['ventas','Ventas','admin'],['stock','Stock','all'],['deudores','Deudores','admin'],['cfe','Trámites CFE','admin'],['mant','Mantenimiento','admin'],['productos','Productos','admin']];
 let me=store.get('sic-me','u-antonio');if(!USERS[me])me='u-antonio';
@@ -358,7 +358,7 @@ function czLines(){const n=+$('czN').value||0;return czProds().map(p=>{const a=a
 function czTabs(){$('czTabs').innerHTML=CATS.map(c=>{const n=czLines().filter(l=>l.cat===c).length;return`<button type="button" data-cat="${c}" aria-pressed="${c===czCat}">${c}${n?` (${n})`:''}</button>`}).join('')}
 function rCz(){
   if(!cz)newCz();
-  $('czVen').innerHTML=Object.entries(USERS).map(([k,u])=>`<option value="${k}">${esc(u.n)}</option>`).join('');$('czVen').value=cz.ven||me;
+  $('czVen').innerHTML=Object.entries(USERS).filter(([,u])=>u.r!=='operativo').map(([k,u])=>`<option value="${k}">${esc(u.n)}</option>`).join('');$('czVen').value=cz.ven||me;
   document.querySelectorAll('.czd').forEach(x=>x.hidden=$('czGen').checked);
   czTabs();
   const n=+$('czN').value||0;
@@ -443,7 +443,7 @@ function openVenta(qid){const q=DB.cots[qid];if(!q)return;
   const ini=Math.round(q.total/2);const nx=new Date();nx.setDate(nx.getDate()+7);
   openForm('Registrar venta · '+q.folio,[
     {k:'_i',t:'html',h:`<p style="margin:0"><b>${esc(q.cliente)}</b> · ${q.paneles?q.paneles+' paneles · ':''}cotizado en ${money2(q.total)} por ${esc(nm(q.vendedor))}</p>`},
-    {k:'vendedor',l:'¿Quién vendió?',t:'select',o:Object.entries(USERS).map(([k,u])=>[k,u.n])},
+    {k:'vendedor',l:'¿Quién vendió?',t:'select',o:Object.entries(USERS).filter(([,u])=>u.r!=='operativo').map(([k,u])=>[k,u.n])},
     {k:'fecha',l:'Fecha de la venta',t:'date',req:1},
     {k:'total',l:'Monto final de la venta ($)',t:'number',req:1},
     {k:'anticipo',l:'Anticipo recibido ($)',t:'number'},
