@@ -213,7 +213,12 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const ruta = new URL(req.url).pathname.replace(/\/+$/, '');
     try {
-      if (req.method === 'GET' && ruta === '') return json({ ok: true, servicio: 'Hay Jale' });
+      if (req.method === 'GET' && ruta === '') return json({
+        ok: true, servicio: 'Hay Jale',
+        // Solo dice si ya están puestas las claves (nunca las muestra). La app usa WhatsApp mientras falten.
+        firebase: !!env.FIREBASE_SA, ine: !!(env.FIREBASE_SA && env.DIDIT_API_KEY && env.DIDIT_WORKFLOW),
+        pagos: !!(env.FIREBASE_SA && env.MP_ACCESS_TOKEN),
+      });
       if (req.method === 'POST') {
         if (ruta === '/ine/sesion') return await ineSesion(req, env);
         if (ruta === '/ine/revisar') return await ineRevisar(req, env);

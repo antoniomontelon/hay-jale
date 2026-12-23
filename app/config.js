@@ -13,4 +13,4 @@ export const WHATSAPP_HAYJALE = "523121957772";
 
 // Dirección del servidor de Hay Jale en Cloudflare (verifica INE y cobra planes).
 // Mientras diga PENDIENTE, la app usa WhatsApp para INE y pagos.
-export const SERVIDOR_URL = "PENDIENTE";
+export const SERVIDOR_URL = "https://hay-jale.hayjale64.workers.dev";
