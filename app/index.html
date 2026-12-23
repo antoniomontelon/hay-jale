@@ -118,10 +118,10 @@ const tel=t=>'52'+String(t).replace(/\D/g,'').slice(-10);
 const waLink=(num,msg)=>`https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
 const SRV_BASE=SERVIDOR_URL&&!String(SERVIDOR_URL).includes('PENDIENTE')?String(SERVIDOR_URL).replace(/\/+$/,''):'';
 // El servidor dice qué ya tiene listo; lo que no, sigue por WhatsApp.
-const LISTO={ine:false,pagos:false};
+const LISTO={ine:false,inePruebas:false,pagos:false};
 const SRV=SRV_BASE;
-const ineAuto=()=>!!SRV&&LISTO.ine, pagoAuto=()=>!!SRV&&LISTO.pagos;
-if(SRV)fetch(SRV+'/').then(r=>r.json()).then(d=>{LISTO.ine=!!d.ine;LISTO.pagos=!!d.pagos;render()}).catch(()=>{});
+const ineAuto=()=>!!SRV&&(LISTO.ine||(LISTO.inePruebas&&S.admin)), pagoAuto=()=>!!SRV&&LISTO.pagos;
+if(SRV)fetch(SRV+'/').then(r=>r.json()).then(d=>{LISTO.ine=!!d.ine;LISTO.inePruebas=!!d.inePruebas;LISTO.pagos=!!d.pagos;render()}).catch(()=>{});
 const FIN_PRECIO_FUNDADOR=new Date('2027-04-01T06:00:00Z');
 const precioContratista=()=>Date.now()<FIN_PRECIO_FUNDADOR.getTime()?199:299;
 async function llamar(ruta,body){const t=await auth.currentUser.getIdToken();

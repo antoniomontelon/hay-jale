@@ -101,6 +101,10 @@ async function crearSiNoExiste(env, path, o) {
 }
 
 // ---------- INE con Didit ----------
+// Con la clave de pruebas (Sandbox) Didit aprueba todo sin revisar nada de verdad.
+// Por eso en modo pruebas solo los administradores pueden verificar, y solo ellos quedan marcados.
+const diditPruebas = env => env.DIDIT_SANDBOX === '1' || /^sk_test/i.test(env.DIDIT_API_KEY || '');
+async function esAdmin(env, uid) { const r = await fs(env, 'GET', `admins/${uid}`); return r.ok; }
 async function didit(env, method, path, body) {
   const r = await fetch(`${urls(env).didit}${path}`, {
     method, headers: { 'x-api-key': env.DIDIT_API_KEY, 'Content-Type': 'application/json' },
@@ -112,6 +116,7 @@ async function didit(env, method, path, body) {
 }
 async function ineSesion(req, env) {
   const u = await usuario(req, env);
+  if (diditPruebas(env) && !(await esAdmin(env, u.uid))) throw new Fallo('La verificación automática todavía está en pruebas', 403);
   const s = await didit(env, 'POST', '/v3/session/', {
     workflow_id: env.DIDIT_WORKFLOW, vendor_data: u.uid, language: 'es',
     callback: `${urls(env).app}?ine=1`,
@@ -130,6 +135,7 @@ async function aplicarIne(env, sesion, uidEsperado) {
     nombreIne: [idv.first_name, idv.last_name].filter(Boolean).join(' '),
   }) });
   if (d.status !== 'Approved') return { estado: d.status || 'Pendiente', ine: false };
+  if ((diditPruebas(env) || d.environment === 'sandbox') && !(await esAdmin(env, uid))) return { estado: 'Prueba', ine: false };
   const a = await actualizarSiExiste(env, `perfiles/${uid}`, { ine: true });
   const b = await actualizarSiExiste(env, `patrones/${uid}`, { ine: true });
   return { estado: d.status, ine: a || b };
@@ -213,10 +219,18 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const ruta = new URL(req.url).pathname.replace(/\/+$/, '');
     try {
+      if (req.method === 'GET' && ruta === '/probar') {
+        // Prueba real de la llave de Firebase: pide un permiso a Google y lee la base de datos.
+        let firebaseFunciona = false;
+        try { firebaseFunciona = !!env.FIREBASE_SA && (await fs(env, 'GET', 'admins', 'pageSize=1')).ok; } catch (e) { firebaseFunciona = false; }
+        return json({ firebaseFunciona });
+      }
       if (req.method === 'GET' && ruta === '') return json({
         ok: true, servicio: 'Hay Jale',
         // Solo dice si ya están puestas las claves (nunca las muestra). La app usa WhatsApp mientras falten.
-        firebase: !!env.FIREBASE_SA, ine: !!(env.FIREBASE_SA && env.DIDIT_API_KEY && env.DIDIT_WORKFLOW),
+        firebase: !!env.FIREBASE_SA,
+        ine: !!(env.FIREBASE_SA && env.DIDIT_API_KEY && env.DIDIT_WORKFLOW) && !diditPruebas(env),
+        inePruebas: !!(env.FIREBASE_SA && env.DIDIT_API_KEY && env.DIDIT_WORKFLOW) && diditPruebas(env),
         pagos: !!(env.FIREBASE_SA && env.MP_ACCESS_TOKEN),
       });
       if (req.method === 'POST') {
