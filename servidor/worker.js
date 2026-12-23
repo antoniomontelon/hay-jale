@@ -154,63 +154,81 @@ async function ineAviso(req, env) {
   return json({ ok: true });
 }
 
-// ---------- Pagos con Mercado Pago ----------
-async function mp(env, method, path, body) {
+// ---------- Pagos con Mercado Pago (Checkout Pro con Orders) ----------
+async function mp(env, method, path, body, extra = {}) {
   const r = await fetch(`${urls(env).mp}${path}`, {
-    method, headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    method, headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', ...extra },
     body: body ? JSON.stringify(body) : undefined,
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Fallo('Mercado Pago no respondió', 502);
   return d;
 }
+const pesos = n => Number(n).toFixed(2);
+// external_reference solo acepta letras, números, - y _. Los uid de Firebase son letras y números.
+const refDe = (uid, plan) => `${uid}_${plan}`;
+const leerRef = ref => { const s = String(ref || ''), k = s.lastIndexOf('_'); return k > 0 ? [s.slice(0, k), s.slice(k + 1)] : []; };
+
 async function pagoCrear(req, env) {
   const u = await usuario(req, env);
   const { plan } = await req.json().catch(() => ({}));
-  const p = planInfo(plan);
+  let p = planInfo(plan);
+  // Plan de prueba de $10 por 1 día, solo para administradores (para probar con un cobro real pequeño y luego reembolsarlo).
+  if (plan === 'prueba' && await esAdmin(env, u.uid)) p = { titulo: 'Hay Jale · Prueba de pago (1 día)', precio: 10, dias: 1 };
   if (!p) throw new Fallo('Plan no válido');
-  const app = urls(env).app, aqui = new URL(req.url).origin;
-  const pref = await mp(env, 'POST', '/checkout/preferences', {
-    items: [{ id: plan, title: p.titulo, quantity: 1, unit_price: p.precio, currency_id: 'MXN' }],
-    payer: u.email ? { email: u.email } : undefined,
-    external_reference: `${u.uid}|${plan}`,
-    notification_url: `${aqui}/pago/aviso`,
-    back_urls: { success: `${app}?pago=ok`, pending: `${app}?pago=pendiente`, failure: `${app}?pago=error` },
-    auto_return: 'approved',
-    statement_descriptor: 'HAYJALE',
-  });
-  return json({ url: pref.init_point });
+  if (!u.email) throw new Fallo('Tu cuenta no tiene correo');
+  const app = urls(env).app;
+  const orden = await mp(env, 'POST', '/v1/orders', {
+    type: 'online', processing_mode: 'manual', capture_mode: 'automatic_async',
+    total_amount: pesos(p.precio),
+    external_reference: refDe(u.uid, plan),
+    description: p.titulo,
+    payer: { email: u.email },
+    items: [{ title: p.titulo, quantity: 1, unit_price: pesos(p.precio) }],
+    config: { online: { success_url: `${app}?pago=ok`, pending_url: `${app}?pago=pendiente`, failure_url: `${app}?pago=error`, auto_return: 'approved' } },
+  }, { 'X-Idempotency-Key': crypto.randomUUID() });
+  // Guardamos la orden para poder revisarla al volver, aunque Mercado Pago no mande su número en la dirección.
+  await fs(env, 'PATCH', `ordenes/${u.uid}`, '', { fields: campos({ orden: String(orden.id), plan, creado: new Date() }) });
+  return json({ url: orden.checkout_url });
 }
-// Revisa un pago en Mercado Pago y, si está aprobado, activa 30 días de plan (una sola vez por pago).
-async function aplicarPago(env, pagoId, uidEsperado) {
-  const p = await mp(env, 'GET', `/v1/payments/${encodeURIComponent(pagoId)}`);
-  const [uid, plan] = String(p.external_reference || '').split('|');
-  if (!uid || !planInfo(plan)) throw new Fallo('Pago no reconocido', 404);
+
+// Activa el plan si la orden está pagada y acreditada. Una sola vez por orden.
+async function aplicarOrden(env, ordenId, uidEsperado) {
+  const o = await mp(env, 'GET', `/v1/orders/${encodeURIComponent(ordenId)}`);
+  const [uid, plan] = leerRef(o.external_reference);
+  const dias = plan === 'prueba' ? 1 : 30;
+  if (!uid || !(planInfo(plan) || plan === 'prueba')) throw new Fallo('Pago no reconocido', 404);
   if (uidEsperado && uid !== uidEsperado) throw new Fallo('El pago no es de esta cuenta', 403);
-  if (p.status !== 'approved') return { estado: p.status, activo: false };
-  const nuevo = await crearSiNoExiste(env, `pagos/${p.id}`, { uid, plan, monto: Number(p.transaction_amount) || 0, creado: new Date() });
+  const pagado = o.status === 'processed' && (o.status_detail || 'accredited') === 'accredited';
+  if (!pagado) return { estado: o.status || 'pendiente', activo: false };
+  const nuevo = await crearSiNoExiste(env, `pagos/${o.id}`, { uid, plan, monto: Number(o.total_paid_amount || o.total_amount) || 0, creado: new Date() });
   const cur = await fs(env, 'GET', `planes/${uid}`);
   const f = cur.ok && cur.data.fields || {};
   const hastaActual = f.hasta && f.hasta.timestampValue ? Date.parse(f.hasta.timestampValue) : 0;
-  if (!nuevo) return { estado: 'approved', activo: true, hasta: new Date(hastaActual).toISOString() };
-  const hasta = new Date(Math.max(Date.now(), hastaActual) + 30 * DIA);
-  const r = await fs(env, 'PATCH', `planes/${uid}`, '', { fields: campos({ activo: true, hasta, plan, pago: String(p.id), act: new Date() }) });
+  if (!nuevo) return { estado: 'processed', activo: true, hasta: new Date(hastaActual).toISOString() };
+  const hasta = new Date(Math.max(Date.now(), hastaActual) + dias * DIA);
+  const r = await fs(env, 'PATCH', `planes/${uid}`, '', { fields: campos({ activo: true, hasta, plan, pago: String(o.id), act: new Date() }) });
   if (!r.ok) throw new Fallo('No se pudo activar el plan', 500);
-  return { estado: 'approved', activo: true, hasta: hasta.toISOString() };
+  return { estado: 'processed', activo: true, hasta: hasta.toISOString() };
 }
 async function pagoRevisar(req, env) {
   const u = await usuario(req, env);
-  const { pagoId } = await req.json().catch(() => ({}));
-  if (!pagoId) throw new Fallo('Falta el número de pago');
-  return json(await aplicarPago(env, pagoId, u.uid));
+  const b = await req.json().catch(() => ({}));
+  let orden = b.ordenId;
+  if (!orden) {
+    const g = await fs(env, 'GET', `ordenes/${u.uid}`);
+    orden = g.ok && g.data.fields && g.data.fields.orden && g.data.fields.orden.stringValue;
+  }
+  if (!orden) throw new Fallo('No encontramos tu pago');
+  return json(await aplicarOrden(env, orden, u.uid));
 }
 async function pagoAviso(req, env) {
-  // Aviso de Mercado Pago (pagos en OXXO o transferencia llegan después). Volvemos a consultar el pago con nuestra clave.
+  // Aviso de Mercado Pago (los pagos en OXXO o transferencia se acreditan después).
+  // No confiamos en lo que dice el aviso: volvemos a consultar la orden con nuestra clave.
   const q = new URL(req.url).searchParams;
   const b = await req.json().catch(() => ({}));
-  const tipo = b.type || q.get('type') || q.get('topic');
   const id = (b.data && b.data.id) || q.get('data.id') || q.get('id');
-  if (tipo === 'payment' && id) await aplicarPago(env, id, null).catch(() => {});
+  if (id) await aplicarOrden(env, id, null).catch(() => {});
   return json({ ok: true });
 }
 

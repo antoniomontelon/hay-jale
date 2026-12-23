@@ -139,9 +139,9 @@ async function revisarRegreso(){if(!SRV||!S.user)return;const q=new URLSearchPar
  try{
   if(q.has('ine')){limpiar();const d=await llamar('/ine/revisar');await cargarCuenta(S.user);S.perfiles=null;S.hist=[];S.screen='cuenta';cargar('cuenta');
    toast(d.ine?'¡Listo! Tu INE quedó verificada':d.estado==='Declined'?'No se pudo verificar tu INE. Intenta otra vez con buena luz.':'Tu INE se está revisando. Te avisamos en unos minutos.')}
-  else if(q.has('pago')){const id=q.get('payment_id')||q.get('collection_id');limpiar();
-   if(q.get('pago')==='error'||!id||id==='null'){toast('El pago no se completó. Puedes intentar otra vez.');return}
-   const d=await llamar('/pago/revisar',{pagoId:id});await cargarCuenta(S.user);S.hist=[];S.screen='cuenta';
+  else if(q.has('pago')){limpiar();
+   if(q.get('pago')==='error'){toast('El pago no se completó. Puedes intentar otra vez.');return}
+   const d=await llamar('/pago/revisar',{ordenId:q.get('order_id')||undefined});await cargarCuenta(S.user);S.hist=[];S.screen='cuenta';
    toast(d.activo?'¡Pago recibido! Tu plan ya está activo':'Tu pago está pendiente. En cuanto se acredite, tu plan se activa solo.')}
  }catch(e){console.error(e);toast(e.msg||'No pudimos revisar el resultado. Intenta en un momento.')}
  render()}
@@ -467,6 +467,7 @@ function planes(){const t=S.rol==='trabajador';
   ${t||!S.rol?fila('Trabajador Verificado','$49 al mes','Dile Jalo a todas las obras y recibe avisos primero. Fundadores: gratis hasta el 30 de abril de 2027.',t,fundadorVigente()?'':'trabajador',49):''}
   ${!t?fila('Contratista',`$${pc} al mes`,`Contacto directo con todos los verificados y vacantes ilimitadas. 30 días gratis desde tu primera vacante.${pc<299?' Precio de fundador si pagas antes del 31 de marzo; después $299.':''}`,S.rol==='patron','contratista',pc)+fila('Constructora','$799 al mes','Para empresas con varias obras a la vez.',false,'constructora',799)+fila('Particular','$149 por vacante','Para arreglar tu casa o local. La primera vacante es gratis. Cada pago cubre 30 días.',false,'particular',149):''}
   ${pagoAuto()?(S.user?'':`<button type="button" class="btn" ${click(()=>go('entrar'))}>Entra para pagar</button>`):`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar un plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${WA_ICO}Activar un plan por WhatsApp</a>`}
+  ${pagoAuto()&&S.admin?`<button type="button" class="tog" style="text-align:center" ${click(()=>pagar('prueba'))}>Probar un cobro real de $10 (solo administrador)</button>`:''}
   ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
   <span class="muted" style="font-size:12px;text-align:center">${pagoAuto()?'Pagas con Mercado Pago: tarjeta, OXXO o transferencia. Tu plan se activa solo al confirmarse el pago.':'Pago en OXXO, transferencia o tarjeta.'}</span></div>`}
 
@@ -533,6 +534,7 @@ if(auth){
  });
 }
 window.__S=S;
+if(emu)window.__go=go;
 if(emu&&auth)window.__emuLogin=(sub,email,name)=>F.signInWithCredential(auth,F.GoogleAuthProvider.credential(JSON.stringify({sub,email,email_verified:true,name})));
 </script>
 </body>
