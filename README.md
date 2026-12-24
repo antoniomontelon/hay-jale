@@ -24,3 +24,12 @@ Versión de prueba con datos de ejemplo. Abre `index.html` en el navegador o vis
 Nunca confía en lo que mandan los avisos: siempre vuelve a consultar a Didit o a Mercado Pago con su clave.
 Secretos en Cloudflare: `FIREBASE_SA`, `DIDIT_API_KEY`, `DIDIT_WORKFLOW`, `MP_ACCESS_TOKEN`.
 Cuando esté publicado, poner su dirección en `SERVIDOR_URL` de `app/config.js`. Mientras diga `PENDIENTE`, la app usa WhatsApp.
+
+Además borra cuentas completas (`/cuenta/borrar`, incluidas las sesiones en Didit) y recibe reportes (`/reporte`), que se atienden en la pantalla Administrador.
+Mientras el servidor publicado no diga `cuentas: true`, la app manda esas dos cosas por WhatsApp.
+
+## Tiendas (Google Play y App Store)
+
+- `app/?tienda=android` y `app/?tienda=ios`: versión sin precios ni botones de pago, porque las tiendas no permiten mandar a pagar por fuera.
+- `app/privacidad.html`: aviso de privacidad y reglas. `app/privacidad.html#borrar` es el enlace para borrar cuenta que pide Google Play.
+- `app/manifest.json` y `app/sw.js`: la app se instala en el celular y abre sin internet.

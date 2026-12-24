@@ -1,7 +1,9 @@
 // Servidor de Hay Jale (Cloudflare Worker).
-// Hace dos cosas que la app no puede hacer sola porque requieren claves secretas:
+// Hace cuatro cosas que la app no puede hacer sola porque requieren claves secretas:
 //   1) Verificar la INE con Didit (foto de INE + selfie) y marcar el perfil como verificado.
 //   2) Cobrar los planes con Mercado Pago y activarlos al confirmarse el pago.
+//   3) Borrar por completo la cuenta de quien lo pide (lo exigen Google Play y App Store).
+//   4) Recibir reportes de perfiles y vacantes, y dejar que el administrador los atienda.
 // Secretos que se configuran en Cloudflare (Settings > Variables and Secrets):
 //   FIREBASE_SA      JSON completo de la cuenta de servicio de Firebase
 //   DIDIT_API_KEY    API key de Didit
@@ -63,7 +65,7 @@ async function gToken(env) {
   const sa = JSON.parse(env.FIREBASE_SA);
   const now = Math.floor(Date.now() / 1000);
   const head = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claim = b64u(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const claim = b64u(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
   const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s/g, '')), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(head + '.' + claim)));
@@ -100,6 +102,29 @@ async function crearSiNoExiste(env, path, o) {
   return r.ok;
 }
 
+// Busca documentos por un campo de texto. Devuelve [{ id, nombre, datos }], con el nombre completo que pide Firestore.
+async function buscar(env, coleccion, campo, valor, limite = 300) {
+  const r = await fetch(`${urls(env).fs}:runQuery`, {
+    method: 'POST', headers: { Authorization: `Bearer ${await gToken(env)}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: coleccion }], limit: limite,
+      where: { fieldFilter: { field: { fieldPath: campo }, op: 'EQUAL', value: val(valor) } },
+    } }),
+  });
+  if (!r.ok) throw new Fallo('No se pudo leer la base de datos', 502);
+  return (await r.json()).filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), nombre: x.document.name, datos: x.document.fields || {} }));
+}
+// Borra muchos documentos en una sola llamada (borrar uno que no existe no es error).
+async function borrarDocs(env, nombres) {
+  if (!nombres.length) return;
+  const r = await fetch(`${urls(env).fs}:commit`, {
+    method: 'POST', headers: { Authorization: `Bearer ${await gToken(env)}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: nombres.map(n => ({ delete: n })) }),
+  });
+  if (!r.ok) throw new Fallo('No se pudo borrar. Intenta otra vez.', 502);
+}
+const nombreDoc = (env, path) => `projects/${env.PROYECTO || PROYECTO}/databases/(default)/documents/${path}`;
+
 // ---------- INE con Didit ----------
 // Con la clave de pruebas (Sandbox) Didit aprueba todo sin revisar nada de verdad.
 // Por eso en modo pruebas solo los administradores pueden verificar, y solo ellos quedan marcados.
@@ -122,6 +147,8 @@ async function ineSesion(req, env) {
     callback: `${urls(env).app}?ine=1`,
   });
   await fs(env, 'PATCH', `verificaciones/${u.uid}`, '', { fields: campos({ sesion: s.session_id, estado: s.status || 'Not Started', creado: new Date() }) });
+  // Una persona puede intentarlo varias veces: anotamos todas las sesiones para poder borrarlas de Didit si borra su cuenta.
+  await fs(env, 'PATCH', `sesionesIne/${s.session_id}`, '', { fields: campos({ uid: u.uid, creado: new Date() }) });
   return json({ url: s.url });
 }
 // Revisa en Didit el resultado de una sesión y, si salió aprobada, marca la INE.
@@ -232,6 +259,79 @@ async function pagoAviso(req, env) {
   return json({ ok: true });
 }
 
+// ---------- Borrar mi cuenta ----------
+// Borra todo lo de la persona y al final su acceso. Si algo falla a medio camino, se puede volver a intentar.
+// Se conservan `pagos` (comprobantes de cobro) y `reportes` (seguridad); el aviso de privacidad lo dice.
+async function cuentaBorrar(req, env) {
+  const u = await usuario(req, env);
+  if (await esAdmin(env, u.uid)) throw new Fallo('La cuenta de administrador no se puede borrar desde la app', 403);
+  // Primero las fotos de INE y selfie que guarda Didit: los números de sesión están en nuestra base y se perderían al borrarla.
+  const v = await fs(env, 'GET', `verificaciones/${u.uid}`);
+  if (!v.ok && v.status !== 404) throw new Fallo('No se pudo leer la base de datos', 502);
+  const anotadas = await buscar(env, 'sesionesIne', 'uid', u.uid);
+  const ultima = v.ok && v.data.fields && v.data.fields.sesion && v.data.fields.sesion.stringValue;
+  // Cloudflare gratis permite 50 llamadas por petición; quien tenga más intentos termina de borrar al volver a tocar el botón.
+  const sesiones = [...new Set([...anotadas.map(x => x.id), ultima].filter(Boolean))].slice(0, 25);
+  for (const id of sesiones) {
+    const r = await fetch(`${urls(env).didit}/v3/session/${encodeURIComponent(id)}/delete/`, { method: 'DELETE', headers: { 'x-api-key': env.DIDIT_API_KEY } });
+    if (!r.ok && r.status !== 404) throw new Fallo('No se pudo borrar tu INE en este momento. Intenta más tarde.', 502);
+  }
+  await borrarDocs(env, sesiones.map(id => nombreDoc(env, `sesionesIne/${id}`)));
+  if (anotadas.length > sesiones.length) throw new Fallo('Falta un poco. Toca otra vez para terminar de borrar.', 503);
+  for (const [col, campo] of [['vacantes', 'patronUid'], ['jalos', 'trabajadorUid'], ['jalos', 'patronUid']]) {
+    for (let i = 0; i < 10; i++) {
+      const d = await buscar(env, col, campo, u.uid);
+      await borrarDocs(env, d.map(x => x.nombre));
+      if (d.length < 300) break;
+    }
+  }
+  await borrarDocs(env, ['perfiles', 'patrones', 'contactos', 'planes', 'ordenes', 'verificaciones'].map(c => nombreDoc(env, `${c}/${u.uid}`)));
+  const a = await fetch(`${urls(env).auth}/v1/projects/${env.PROYECTO || PROYECTO}/accounts:delete`, {
+    method: 'POST', headers: { Authorization: `Bearer ${await gToken(env)}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ localId: u.uid }),
+  });
+  if (!a.ok) throw new Fallo('Tus datos ya se borraron, pero falta cerrar tu acceso. Intenta otra vez.', 502);
+  return json({ ok: true });
+}
+
+// ---------- Reportes ----------
+const MOTIVOS = ['Datos falsos', 'Fraude o cobro indebido', 'Ofensivo o discriminatorio', 'No es de construcción', 'Otro'];
+const COL_REPORTE = { perfil: 'perfiles', vacante: 'vacantes' };
+const idOk = id => /^[A-Za-z0-9_-]{1,128}$/.test(String(id || ''));
+async function reporteCrear(req, env) {
+  const u = await usuario(req, env);
+  const b = await req.json().catch(() => ({}));
+  if (!Object.hasOwn(COL_REPORTE, b.tipo) || !idOk(b.id) || !MOTIVOS.includes(b.motivo)) throw new Fallo('Reporte no válido');
+  const o = await fs(env, 'GET', `${COL_REPORTE[b.tipo]}/${b.id}`);
+  if (!o.ok) throw new Fallo('Esa publicación ya no existe', 404);
+  const f = o.data.fields || {}, t = k => f[k] && f[k].stringValue || '';
+  // Un reporte por persona y publicación, para que nadie llene la lista repitiendo.
+  await crearSiNoExiste(env, `reportes/${u.uid}_${b.tipo}_${b.id}`, {
+    de: u.uid, tipo: b.tipo, objetivo: b.id, motivo: b.motivo, detalle: String(b.detalle || '').slice(0, 300),
+    titulo: [t('nombreCorto'), t('oficio')].filter(Boolean).join(' · '), texto: t('detalles'), estado: 'abierto', creado: new Date(),
+  });
+  return json({ ok: true });
+}
+async function soloAdmin(req, env) {
+  const u = await usuario(req, env);
+  if (!(await esAdmin(env, u.uid))) throw new Fallo('Solo para administradores', 403);
+}
+async function reportesLista(req, env) {
+  await soloAdmin(req, env);
+  const l = await buscar(env, 'reportes', 'estado', 'abierto', 100);
+  return json({ reportes: l.map(x => ({ id: x.id, ...Object.fromEntries(['tipo', 'motivo', 'detalle', 'titulo', 'texto'].map(k => [k, x.datos[k] && x.datos[k].stringValue || ''])) })) });
+}
+async function reporteCerrar(req, env) {
+  await soloAdmin(req, env);
+  const b = await req.json().catch(() => ({}));
+  if (!/^[A-Za-z0-9_-]{1,400}$/.test(String(b.id || ''))) throw new Fallo('Reporte no válido');
+  const g = await fs(env, 'GET', `reportes/${b.id}`);
+  if (!g.ok) throw new Fallo('Ese reporte ya no existe', 404);
+  const f = g.data.fields;
+  if (b.quitar === true) await borrarDocs(env, [nombreDoc(env, `${COL_REPORTE[f.tipo.stringValue]}/${f.objetivo.stringValue}`)]);
+  if (!(await actualizarSiExiste(env, `reportes/${b.id}`, { estado: b.quitar === true ? 'quitado' : 'descartado', cerrado: new Date() }))) throw new Fallo('No se pudo cerrar el reporte', 502);
+  return json({ ok: true });
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -250,6 +350,8 @@ export default {
         ine: !!(env.FIREBASE_SA && env.DIDIT_API_KEY && env.DIDIT_WORKFLOW) && !diditPruebas(env),
         inePruebas: !!(env.FIREBASE_SA && env.DIDIT_API_KEY && env.DIDIT_WORKFLOW) && diditPruebas(env),
         pagos: !!(env.FIREBASE_SA && env.MP_ACCESS_TOKEN),
+        // Le dice a la app que este servidor ya sabe borrar cuentas y recibir reportes.
+        cuentas: !!env.FIREBASE_SA,
       });
       if (req.method === 'POST') {
         if (ruta === '/ine/sesion') return await ineSesion(req, env);
@@ -258,6 +360,10 @@ export default {
         if (ruta === '/pago/crear') return await pagoCrear(req, env);
         if (ruta === '/pago/revisar') return await pagoRevisar(req, env);
         if (ruta === '/pago/aviso') return await pagoAviso(req, env);
+        if (ruta === '/cuenta/borrar') return await cuentaBorrar(req, env);
+        if (ruta === '/reporte') return await reporteCrear(req, env);
+        if (ruta === '/reportes/lista') return await reportesLista(req, env);
+        if (ruta === '/reportes/cerrar') return await reporteCerrar(req, env);
       }
       return json({ error: 'No encontrado' }, 404);
     } catch (e) {

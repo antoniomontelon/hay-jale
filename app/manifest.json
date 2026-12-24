@@ -1,0 +1,34 @@
+{
+ "id": "/hay-jale/app/",
+ "name": "Hay Jale",
+ "short_name": "Hay Jale",
+ "description": "Oficios y profesionistas de la construcción en Colima, con INE verificada.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#FAFAF7",
+ "theme_color": "#FAFAF7",
+ "lang": "es-MX",
+ "categories": [
+  "business"
+ ],
+ "icons": [
+  {
+   "src": "../icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "../icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
