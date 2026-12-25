@@ -500,7 +500,7 @@ async function adminPlan(uid,dias){await trabajo(async()=>{await F.setDoc(D('pla
 
 const VIEWS={inicio,entrar:entrarV,quien,regTrabajador,regPatron,listoTrabajador,mapa,buscar,perfil,vacante,vacantePublicada,misVacantes,planes,cuenta,admin};
 const NAV_T=[['mapa','Jale'],['planes','Planes'],['cuenta','Cuenta']];
-const NAV_P=[['buscar','Buscar'],['vacante','Publicar'],['misVacantes','Mis vacantes'],['cuenta','Cuenta']];
+const NAV_P=[['buscar','Buscar'],['vacante','Publicar'],['misVacantes','Mis vacantes'],['planes','Planes'],['cuenta','Cuenta']];
 function render(){
  for(const k in A)delete A[k];aid=0;
  const sc=S.screen;let h='';
