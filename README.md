@@ -10,7 +10,8 @@ Versión de prueba con datos de ejemplo. Abre `index.html` en el navegador o vis
 - `app/config.js`: aquí va el `firebaseConfig` del proyecto y el WhatsApp de Hay Jale.
 - `firestore.rules`: reglas de seguridad. El nombre completo y el WhatsApp (`contactos`) solo los ve el dueño, el administrador,
   un patrón con plan o con sus 30 días de prueba, y los trabajadores fundadores hasta el 30 de abril de 2027 (solo el del patrón al que ya le dijeron Jalo).
-  Para decir Jalo se necesita INE verificada. Topes por día: 5 Jalos; 10 contactos nuevos en la prueba y 50 con plan.
+  Para publicar y para decir Jalo se necesita INE verificada. Topes: 5 Jalos al día; 10 contactos nuevos al día y 50 en total en la prueba; 20 al día con plan.
+  Los textos públicos no aceptan teléfonos.
   Los 30 días empiezan cuando el patrón abre su primer WhatsApp o junta 3 Jalos. Al terminar, necesita plan para publicar. Cada vacante dura 30 días.
 - Administradores: se crea a mano en la consola un documento `admins/{uid}`.
 - La INE se revisa a mano por WhatsApp; no se guarda la foto en la app (plan gratis Spark, sin Storage).

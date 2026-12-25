@@ -167,19 +167,39 @@ async function huellasIne(env, idv) {
   }
   return salida;
 }
-// Aparta la INE para esta cuenta. Devuelve false si ya es de otra.
+// Aparta la INE para esta cuenta. ok: false si ya es de otra.
 async function apartarIne(env, huellas, uid) {
-  const nuevas = [];
+  const nuevas = [], libres = [];
+  let pruebaUsada = null;
   for (const h of huellas) {
     if (await crearSiNoExiste(env, `ineUnicas/${h}`, { uid, creado: new Date() })) { nuevas.push(h); continue; }
     const g = await fs(env, 'GET', `ineUnicas/${h}`);
     if (!g.ok) throw new Fallo('No se pudo revisar tu INE. Intenta otra vez.', 502);
-    if (g.data.fields.uid.stringValue !== uid) {
+    const f = g.data.fields, de = f.uid.stringValue;
+    if (f.pruebaUsada && f.pruebaUsada.timestampValue) pruebaUsada = new Date(f.pruebaUsada.timestampValue);
+    if (de === '') libres.push(h); // era de una cuenta que se borró
+    else if (de !== uid) {
       if (nuevas.length) await borrarDocs(env, nuevas.map(x => nombreDoc(env, `ineUnicas/${x}`)));
-      return false;
+      return { ok: false };
     }
   }
-  return true;
+  for (const h of libres) if (!(await actualizarSiExiste(env, `ineUnicas/${h}`, { uid }))) throw new Fallo('No se pudo revisar tu INE. Intenta otra vez.', 502);
+  return { ok: true, pruebaUsada };
+}
+async function ponerPruebaUsada(env, uid, fecha) {
+  const p = await fs(env, 'GET', `patrones/${uid}`);
+  if (!p.ok) return;
+  const ini = p.data.fields && p.data.fields.pruebaInicio;
+  if (ini && ini.timestampValue && new Date(ini.timestampValue) <= fecha) return;
+  if (!(await actualizarSiExiste(env, `patrones/${uid}`, { pruebaInicio: fecha }))) throw new Fallo('No se pudo revisar tu cuenta. Intenta otra vez.', 502);
+}
+// El nombre que ven los demás es el de la INE, no el que la persona escribió.
+async function ponerNombreIne(env, uid, idv) {
+  const bonito = x => String(x || '').trim().toLowerCase().split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+  const n = bonito(idv.first_name), a = bonito(idv.last_name);
+  if (!n || !a) return;
+  await actualizarSiExiste(env, `contactos/${uid}`, { nombreIne: `${n} ${a}` });
+  await actualizarSiExiste(env, `perfiles/${uid}`, { nombreCorto: `${n.split(' ')[0]} ${a[0]}.`, iniciales: n[0] + a[0] });
 }
 // Revisa en Didit el resultado de una sesión y, si salió aprobada, marca la INE.
 async function aplicarIne(env, sesion, uidEsperado) {
@@ -197,7 +217,11 @@ async function aplicarIne(env, sesion, uidEsperado) {
   if (!diditPruebas(env) && d.environment !== 'sandbox') {
     const huellas = await huellasIne(env, idv);
     if (!huellas.length) return { estado: 'Ilegible', ine: false };
-    if (!(await apartarIne(env, huellas, uid))) return { estado: 'Duplicada', ine: false };
+    const ap = await apartarIne(env, huellas, uid);
+    if (!ap.ok) return { estado: 'Duplicada', ine: false };
+    // Si esta persona borró su cuenta después de empezar sus 30 días gratis, no vuelven a empezar.
+    if (ap.pruebaUsada) await ponerPruebaUsada(env, uid, ap.pruebaUsada);
+    await ponerNombreIne(env, uid, idv);
   }
   const a = await actualizarSiExiste(env, `perfiles/${uid}`, { ine: true });
   const b = await actualizarSiExiste(env, `patrones/${uid}`, { ine: true });
@@ -262,6 +286,14 @@ async function aplicarOrden(env, ordenId, uidEsperado) {
   const dias = plan === 'prueba' ? 1 : 30;
   if (!uid || !(planInfo(plan) || plan === 'prueba')) throw new Fallo('Pago no reconocido', 404);
   if (uidEsperado && uid !== uidEsperado) throw new Fallo('El pago no es de esta cuenta', 403);
+  // Si el dinero se devolvió o el banco lo reclamó, el plan que se pagó con esa orden se apaga.
+  const detalle = String(o.status_detail || '');
+  if (['refunded', 'charged_back'].includes(o.status) || ['refunded', 'charged_back'].includes(detalle)) {
+    const c = await fs(env, 'GET', `planes/${uid}`);
+    if (!c.ok && c.status !== 404) throw new Fallo('No se pudo leer la base de datos', 502);
+    if (c.ok && c.data.fields && c.data.fields.pago && c.data.fields.pago.stringValue === String(o.id)) await actualizarSiExiste(env, `planes/${uid}`, { activo: false });
+    return { estado: 'devuelto', activo: false };
+  }
   const pagado = o.status === 'processed' && (o.status_detail || 'accredited') === 'accredited';
   if (!pagado) return { estado: o.status || 'pendiente', activo: false };
   const nuevo = await crearSiNoExiste(env, `pagos/${o.id}`, { uid, plan, monto: Number(o.total_paid_amount || o.total_amount) || 0, creado: new Date() });
@@ -320,6 +352,13 @@ async function cuentaBorrar(req, env) {
       await borrarDocs(env, d.map(x => x.nombre));
       if (d.length < 300) break;
     }
+  }
+  // Si ya usó sus 30 días gratis como patrón, la huella de la INE se queda sola, sin su cuenta, para que no los repita.
+  const pat = await fs(env, 'GET', `patrones/${u.uid}`);
+  if (!pat.ok && pat.status !== 404) throw new Fallo('No se pudo leer la base de datos', 502);
+  const usada = pat.ok && pat.data.fields && pat.data.fields.pruebaInicio && pat.data.fields.pruebaInicio.timestampValue;
+  if (usada) for (const h of await buscar(env, 'ineUnicas', 'uid', u.uid)) {
+    if (!(await actualizarSiExiste(env, `ineUnicas/${h.id}`, { uid: '', pruebaUsada: new Date(usada) }))) throw new Fallo('No se pudo borrar. Intenta otra vez.', 502);
   }
   for (const [col, campo] of [['ineUnicas', 'uid'], ['tratos', 'trabajadorUid'], ['tratos', 'patronUid'], ['vistas', 'patronUid'], ['vistas', 'trabajadorUid']]) {
     for (let i = 0; i < 3; i++) {

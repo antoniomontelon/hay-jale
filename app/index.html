@@ -130,7 +130,10 @@ const precioContratista=()=>Date.now()<FIN_PRECIO_FUNDADOR.getTime()?199:299;
 async function llamar(ruta,body){const t=await auth.currentUser.getIdToken();
  const r=await fetch(SRV+ruta,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(body||{})});
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Servidor');e.msg=d.error;throw e}return d}
-async function verificarIne(){await trabajo(async()=>{const d=await llamar('/ine/sesion');location.href=d.url})}
+async function verificarIne(){await trabajo(async()=>{
+ // Quien ya verificó su INE como trabajador o como patrón no la paga ni la repite para el otro perfil.
+ if((S.perfil&&S.perfil.ine)||(S.patron&&S.patron.ine)){const r=await llamar('/ine/revisar');if(r.ine){await cargarCuenta(S.user);S.pw=null;toast('¡Listo! Tu INE quedó verificada');return}}
+ const d=await llamar('/ine/sesion');location.href=d.url})}
 async function pagar(plan){await trabajo(async()=>{const d=await llamar('/pago/crear',{plan});location.href=d.url})}
 const ineBtn=n=>ineAuto()?`<button type="button" class="btn green" ${click(verificarIne)} ${S.busy?'disabled':''}>Verificar mi INE ahora</button>`
  :`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, soy ${n}. Me inscribí en Hay Jale. Aquí va mi INE para verificar mi perfil.`)}" target="_blank" rel="noopener">${WA_ICO}Mandar mi INE por WhatsApp</a>`;
@@ -164,12 +167,16 @@ const puedeEmpezarPrueba=()=>pruebaPorEmpezar()&&!!S.patron.primeraVacante;
 const vencida=v=>{const c=v.creada||v.creado;return !!(c&&c.toDate)&&Date.now()>c.toDate().getTime()+DIAS30};
 const textoPlan=(sin)=>{const t=S.rol==='trabajador';return planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':S.rol!=='patron'?sin:pruebaPatron()?'Prueba gratis hasta el '+new Date(pruebaInicio()+DIAS30).toLocaleDateString('es-MX'):pruebaPorEmpezar()?'Tus 30 días gratis todavía no empiezan':sin};
 // Topes por día, contados en la base de datos: 24 horas desde el primero.
-const TOPE_JALOS=5,topeVistas=()=>planPatron()?50:10;
+const TOPE_JALOS=5,topeVistas=()=>planPatron()?20:10,TOPE_PRUEBA=50;
+// Igual que en las reglas: un teléfono en un texto público no se acepta.
+const traeTel=t=>/([0-9][ .()+_-]{0,3}){9,}/.test(t);
+const AVISO_TEL='No pongas teléfonos aquí: tu WhatsApp ya está en tu cuenta y la app lo comparte cuando toca.';
 async function sumarTope(tx,tipo,mov,max,aviso){
  const ref=D('topes',S.user.uid+'_'+tipo),t=await tx.get(ref),a=t.exists()?t.data():null;
  const sigue=a&&Date.now()<a.desde.toDate().getTime()+864e5;
- if(sigue&&a.n>=max){const e=new Error('tope');e.msg=aviso+' Puedes seguir a partir de las '+new Date(a.desde.toDate().getTime()+864e5).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'})+'.';throw e}
- return ()=>tx.set(ref,{n:sigue?a.n+1:1,desde:sigue?a.desde:F.serverTimestamp(),ultimo:mov,act:F.serverTimestamp()})}
+ if(sigue&&a.n>=max){const e=new Error('tope');e.msg=aviso+' Puedes seguir a partir de las '+new Date(a.desde.toDate().getTime()+864e5).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'});throw e}
+ if(tipo==='vistas'&&!planPatron()&&a&&a.total>=TOPE_PRUEBA){const e=new Error('tope');e.msg=`Ya abriste los ${TOPE_PRUEBA} contactos de tu prueba gratis. Los que te digan Jalo no cuentan.`;throw e}
+ return ()=>tx.set(ref,{total:(a?a.total:0)+1,n:sigue?a.n+1:1,desde:sigue?a.desde:F.serverTimestamp(),ultimo:mov,act:F.serverTimestamp()})}
 let toastT;function toast(t){clearTimeout(toastT);let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;toastT=setTimeout(()=>el.remove(),3500)}
 
 function go(sc){S.hist.push(S.screen);S.screen=sc;S.draft={};S.error='';S.pw=null;S.rep=null;render();window.scrollTo(0,0);cargar(sc)}
@@ -278,13 +285,15 @@ async function guardarTrabajador(){
  const nombre=v('tn'),wa=v('tw');
  if(nombre.split(/\s+/).length<2){set({error:'Escribe tu nombre y apellido.'});return}
  if(!telOk(wa)){set({error:'El WhatsApp debe tener 10 dígitos.'});return}
+ if(traeTel(v('tp'))||traeTel(nombre)){set({error:AVISO_TEL});return}
  if(!S.regSel.length){set({error:'Elige al menos un oficio.'});return}
  const herr=Object.keys(HERR).find(k=>HERR[k]===v('th'));
  await trabajo(async()=>{
   const uid=S.user.uid,nuevo=!S.perfil;
-  const perfil={nombreCorto:corto(nombre),iniciales:inis(nombre),oficios:S.regSel.slice(),oficio:S.regSel[0],muni:v('tm'),herr,disp:v('td'),dispYa:v('td')!==DISP[3],precio:v('tp')||'A tratar',act:F.serverTimestamp(),ine:S.perfil?S.perfil.ine:false};
+  const fijo=S.perfil&&S.perfil.ine;
+  const perfil={nombreCorto:fijo?S.perfil.nombreCorto:corto(nombre),iniciales:fijo?S.perfil.iniciales:inis(nombre),oficios:S.regSel.slice(),oficio:S.regSel[0],muni:v('tm'),herr,disp:v('td'),dispYa:v('td')!==DISP[3],precio:v('tp')||'A tratar',act:F.serverTimestamp(),ine:S.perfil?S.perfil.ine:false};
   if(nuevo)perfil.creado=F.serverTimestamp();
-  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)});
+  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)},{merge:true});
   await F.setDoc(D('perfiles',uid),perfil,{merge:true});
   await cargarCuenta(S.user);S.perfiles=null;
   S.hist=[];S.screen=nuevo?'listoTrabajador':'cuenta';
@@ -314,12 +323,13 @@ function regPatron(){const p=S.patron||{},c=S.contacto||{};
 async function guardarPatron(){
  const v=id=>document.getElementById(id).value.trim();
  const nombre=v('pe'),wa=v('pw');
+ if(traeTel(nombre)){set({error:AVISO_TEL});return}
  if(nombre.length<3){set({error:'Escribe el nombre de tu empresa o el tuyo.'});return}
  if(!telOk(wa)){set({error:'El WhatsApp debe tener 10 dígitos.'});return}
  await trabajo(async()=>{
   const uid=S.user.uid,nuevo=!S.patron;
   const tipo=S.tipoSel||(S.patron&&S.patron.tipo)||'Constructora';
-  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)});
+  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)},{merge:true});
   if(nuevo)await F.setDoc(D('patrones',uid),{tipo,muni:v('pm'),nombreCorto:tipo.startsWith('Particular')?'Particular':corto(nombre),ine:false,creado:F.serverTimestamp()});
   else await F.updateDoc(D('patrones',uid),{tipo,muni:v('pm'),nombreCorto:tipo.startsWith('Particular')?'Particular':corto(nombre)});
   await cargarCuenta(S.user);
@@ -376,11 +386,11 @@ function buscar(){
 function perfil(){const w=S.selPerfil;if(!w)return '';const c=S.contactoVisto[w.id];
  return `<div class="body" style="gap:14px">
  <div style="display:flex;gap:14px;align-items:center"><span class="av" style="width:64px;height:64px;font-size:20px">${esc(w.iniciales)}</span>
-  <div style="display:flex;flex-direction:column;gap:4px"><span class="h" style="font-size:21px">${esc(c&&c.nombre||w.nombreCorto)}</span><span class="muted" style="font-size:14px">${esc((w.oficios||[]).join(', '))} · ${esc(w.muni)}</span>${w.ine===true?'<span class="ok" style="font-size:13px">✓ Identidad verificada con INE</span>':'<span style="font-size:13px;font-weight:700;color:#9A3412">INE sin verificar todavía</span>'}</div></div>
+  <div style="display:flex;flex-direction:column;gap:4px"><span class="h" style="font-size:21px">${esc(c&&(c.nombreIne||c.nombre)||w.nombreCorto)}</span><span class="muted" style="font-size:14px">${esc((w.oficios||[]).join(', '))} · ${esc(w.muni)}</span>${w.ine===true?'<span class="ok" style="font-size:13px">✓ Identidad verificada con INE</span>':'<span style="font-size:13px;font-weight:700;color:#9A3412">INE sin verificar todavía</span>'}</div></div>
  <div class="grid2"><div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Cobra</div><div style="font-weight:700">${esc(w.precio||'A tratar')}</div></div>
   <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Herramienta</div><div style="font-weight:700">${esc(HERR[w.herr]||'No dijo')}</div></div></div>
  <div class="card"><span style="font-size:15px;font-weight:700;color:${w.dispYa?'#15803D':'#57534E'}">${esc(w.disp||'')}</span></div>
- ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola ${c.nombre.split(' ')[0]}, te vi en Hay Jale. Tengo jale de ${(w.oficios||[''])[0]}, ¿te interesa?`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`
+ ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola ${(c.nombreIne||c.nombre).split(' ')[0]}, te vi en Hay Jale. Tengo jale de ${(w.oficios||[''])[0]}, ¿te interesa?`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`
   :S.pw==='e'?paywall('e'):`<button type="button" class="btn" ${S.busy?'disabled':''} ${click(()=>verContacto(w.id))}>${puedeContactar()||puedeEmpezarPrueba()?WA_ICO+'Ver su WhatsApp':LOCK+'Desbloquear contacto'}</button>${!puedeContactar()&&puedeEmpezarPrueba()?'<span class="muted" style="font-size:13px;text-align:center">Al abrir tu primer WhatsApp empiezan tus 30 días gratis.</span>':''}`}
  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
  ${reportarUI('perfil',w.id,w.id)}
@@ -440,6 +450,7 @@ async function borrarCuenta(){await trabajo(async()=>{
 let pickMap;
 function vacante(){if(!S.patron)return `<div class="body"><p>Primero completa los datos de tu empresa.</p><button class="btn" type="button" ${click(()=>go('regPatron'))}>Completar datos</button></div>`;
  if(!puedePublicar())return `<div class="body">${paywall('e')}</div>`;
+ if(!S.patron.ine&&!S.admin)return `<div class="body"><div class="card" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:10px;background:#FFFBF5"><span class="h" style="font-size:20px">Verifica tu INE para publicar</span><span style="font-size:15px;line-height:1.5">Así los trabajadores saben que la obra es real. Se hace una sola vez. ${ineTexto()}</span>${ineBtn((S.contacto&&S.contacto.nombre)||'')}</div></div>`;
  return `<form class="body" id="fVac" novalidate>
   <label for="vo" class="lbl">Oficio que necesitas</label><select id="vo" class="field">${opts(OFICIOS,dv('vo',S.oficio!=='Todos'?S.oficio:'Albañil oficial'))}</select>
   <div class="grid2"><div style="display:flex;flex-direction:column;gap:6px"><label for="vc" class="lbl">¿Cuántos?</label><input id="vc" class="field" type="number" inputmode="numeric" min="1" max="50" value="${esc(dv('vc','1'))}"></div>
@@ -459,6 +470,7 @@ function initPick(){const el=document.getElementById('mapPick');if(!el||typeof L
 async function publicarVacante(){
  const v=id=>document.getElementById(id).value.trim();
  const n=Math.max(1,Math.min(50,parseInt(v('vc'))||1));
+ if(traeTel(v('vd'))||traeTel(v('vp'))){set({error:AVISO_TEL});return}
  await trabajo(async()=>{
   const base=S.pick||MCOORD[v('vm')],j=()=>(Math.random()-.5)*0.004;
   const vac={patronUid:S.user.uid,oficio:v('vo'),n,pago:v('vp')||'A tratar',muni:v('vm'),detalles:v('vd').slice(0,400),lat:base[0]+j(),lng:base[1]+j(),tipo:S.patron.tipo,nombreCorto:S.patron.nombreCorto,estado:'abierta',jalos:0,creada:F.serverTimestamp()};
@@ -570,7 +582,7 @@ function cuenta(){if(!S.user)return entrarV();const c=S.contacto||{};
    ${planVigente()?`<div style="margin-top:8px;font-size:14px">Plan activo hasta el ${S.plan.hasta.toDate().toLocaleDateString('es-MX')}</div>`:''}</div>
   ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
   ${S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>Editar mi perfil de trabajador</button>`:''}
-  ${(S.perfil&&!S.perfil.ine)||(ineAuto()&&S.patron&&!S.patron.ine&&!S.perfil)?ineBtn(c.nombre||''):''}
+  ${(S.perfil&&!S.perfil.ine)||(S.patron&&!S.patron.ine)?ineBtn(c.nombre||''):''}
   ${S.patron?`<button type="button" class="tog" ${click(()=>go('regPatron'))}>Editar datos de mi empresa</button>`:''}
   ${!S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>También busco jale: crear perfil de trabajador</button>`:''}
   ${!S.patron?`<button type="button" class="tog" ${click(()=>go('regPatron'))}>También ocupo gente: registrar mi empresa</button>`:''}
