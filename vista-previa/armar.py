@@ -26,12 +26,13 @@ cambia('<script src="vendor/leaflet.js"></script>', '<script>' + (R / 'app/vendo
 s = re.sub(r'<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n?', '', s)
 s = re.sub(r'href="privacidad\.html[^"]*"', 'href="https://antoniomontelon.github.io/hay-jale/app/privacidad.html"', s)
 s = re.sub(r'<title>.*?</title>', '<title>Hay Jale: vista previa</title>\n<meta name="claude:search" content="Vista previa de una app de trabajo para la construcción, con personas y empresas inventadas. Se puede entrar como patrón o como trabajador, publicar vacantes, decir Jalo y ver los planes, sin guardar ni cobrar nada.">', s, count=1)
+cambia(', viewport-fit=cover', '')
 cambia('<div id="app">', '<div id="vista"></div>\n<div id="app">')
 cambia('</head>', '''<style>
 :root{color-scheme:light}
 #vista{max-width:480px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#1C1917;color:#fff;font:14px Inter,system-ui,sans-serif}
 #vista strong{order:-2;flex:1}#vista select,#vista button{min-height:44px;border-radius:8px;border:0;font:600 16px Inter,system-ui,sans-serif;padding:0 10px}
-#vista select{flex:1 1 100%;min-width:0;background:#fff;color:#1C1917}#vista label{flex:1}#vista button{order:-1;margin-left:auto;background:#44403C;color:#fff;font-size:14px}
+#vista select{flex:1 1 100%;min-width:0;background:#fff;color:#1C1917}#vista label{flex:1 1 100%}#vista button{order:-1;margin-left:auto;background:#44403C;color:#fff;font-size:14px}
 </style>
 </head>''')
 pathlib.Path(sys.argv[1]).write_text(s)
