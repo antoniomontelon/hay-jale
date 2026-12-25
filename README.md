@@ -9,7 +9,8 @@ Versión de prueba con datos de ejemplo. Abre `index.html` en el navegador o vis
 - `app/index.html`: la app con base de datos (Firebase). La raíz `index.html` sigue siendo la demo con datos de ejemplo.
 - `app/config.js`: aquí va el `firebaseConfig` del proyecto y el WhatsApp de Hay Jale.
 - `firestore.rules`: reglas de seguridad. El nombre completo y el WhatsApp (`contactos`) solo los ve el dueño, el administrador,
-  un patrón con plan o con sus 30 días de prueba, y los trabajadores fundadores hasta el 30 de abril de 2027 (ellos solo ven el de patrones).
+  un patrón con plan o con sus 30 días de prueba, y los trabajadores fundadores hasta el 30 de abril de 2027 (solo el del patrón al que ya le dijeron Jalo).
+  Para decir Jalo se necesita INE verificada. Topes por día: 5 Jalos; 10 contactos nuevos en la prueba y 50 con plan.
   Los 30 días empiezan cuando el patrón abre su primer WhatsApp o junta 3 Jalos. Al terminar, necesita plan para publicar. Cada vacante dura 30 días.
 - Administradores: se crea a mano en la consola un documento `admins/{uid}`.
 - La INE se revisa a mano por WhatsApp; no se guarda la foto en la app (plan gratis Spark, sin Storage).
@@ -21,6 +22,8 @@ Versión de prueba con datos de ejemplo. Abre `index.html` en el navegador o vis
 
 - Crea la verificación de INE en Didit y, al aprobarse, marca `ine: true` en `perfiles` y `patrones`.
 - Cobra los planes con Mercado Pago (precios fijos en el servidor) y activa 30 días en `planes/{uid}`, una sola vez por pago.
+
+- Una INE sirve en una sola cuenta: guarda en `ineUnicas` una huella (HMAC con la llave de `FIREBASE_SA`), nunca el número. Si se cambia esa llave, las huellas viejas dejan de coincidir.
 
 Nunca confía en lo que mandan los avisos: siempre vuelve a consultar a Didit o a Mercado Pago con su clave.
 Secretos en Cloudflare: `FIREBASE_SA`, `DIDIT_API_KEY`, `DIDIT_WORKFLOW`, `MP_ACCESS_TOKEN`.

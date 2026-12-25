@@ -141,7 +141,7 @@ async function revisarRegreso(){if(!SRV||!S.user)return;const q=new URLSearchPar
  const limpiar=()=>history.replaceState(null,'',location.pathname);
  try{
   if(q.has('ine')){limpiar();const d=await llamar('/ine/revisar');await cargarCuenta(S.user);S.perfiles=null;S.hist=[];S.screen='cuenta';cargar('cuenta');
-   toast(d.ine?'¡Listo! Tu INE quedó verificada':d.estado==='Declined'?'No se pudo verificar tu INE. Intenta otra vez con buena luz.':'Tu INE se está revisando. Te avisamos en unos minutos.')}
+   toast(d.ine?'¡Listo! Tu INE quedó verificada':d.estado==='Duplicada'?'Esa INE ya está registrada en otra cuenta de Hay Jale. Entra con esa cuenta o escríbenos.':d.estado==='Ilegible'?'No se alcanzó a leer el número de tu INE. Intenta otra vez con buena luz.':d.estado==='Declined'?'No se pudo verificar tu INE. Intenta otra vez con buena luz.':'Tu INE se está revisando. Te avisamos en unos minutos.')}
   else if(q.has('pago')){limpiar();
    if(q.get('pago')==='error'){toast('El pago no se completó. Puedes intentar otra vez.');return}
    const d=await llamar('/pago/revisar',{ordenId:q.get('order_id')||undefined});await cargarCuenta(S.user);S.hist=[];S.screen='cuenta';
@@ -163,6 +163,13 @@ const puedeContactar=()=>S.admin||planPatron()||pruebaPatron();
 const puedeEmpezarPrueba=()=>pruebaPorEmpezar()&&!!S.patron.primeraVacante;
 const vencida=v=>{const c=v.creada||v.creado;return !!(c&&c.toDate)&&Date.now()>c.toDate().getTime()+DIAS30};
 const textoPlan=(sin)=>{const t=S.rol==='trabajador';return planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':S.rol!=='patron'?sin:pruebaPatron()?'Prueba gratis hasta el '+new Date(pruebaInicio()+DIAS30).toLocaleDateString('es-MX'):pruebaPorEmpezar()?'Tus 30 días gratis todavía no empiezan':sin};
+// Topes por día, contados en la base de datos: 24 horas desde el primero.
+const TOPE_JALOS=5,topeVistas=()=>planPatron()?50:10;
+async function sumarTope(tx,tipo,mov,max,aviso){
+ const ref=D('topes',S.user.uid+'_'+tipo),t=await tx.get(ref),a=t.exists()?t.data():null;
+ const sigue=a&&Date.now()<a.desde.toDate().getTime()+864e5;
+ if(sigue&&a.n>=max){const e=new Error('tope');e.msg=aviso+' Puedes seguir a partir de las '+new Date(a.desde.toDate().getTime()+864e5).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'})+'.';throw e}
+ return ()=>tx.set(ref,{n:sigue?a.n+1:1,desde:sigue?a.desde:F.serverTimestamp(),ultimo:mov,act:F.serverTimestamp()})}
 let toastT;function toast(t){clearTimeout(toastT);let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;toastT=setTimeout(()=>el.remove(),3500)}
 
 function go(sc){S.hist.push(S.screen);S.screen=sc;S.draft={};S.error='';S.pw=null;S.rep=null;render();window.scrollTo(0,0);cargar(sc)}
@@ -378,6 +385,13 @@ function perfil(){const w=S.selPerfil;if(!w)return '';const c=S.contactoVisto[w.
  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
  ${reportarUI('perfil',w.id,w.id)}
  </div>`}
+// Quien ya le dijo Jalo a este patrón no gasta tope; los demás sí, una sola vez cada uno.
+async function abrirVista(uid){const yo=S.user.uid;
+ if(S.admin)return;
+ if((await F.getDoc(D('tratos',uid+'_'+yo))).exists())return;
+ await F.runTransaction(db,async tx=>{const ref=D('vistas',yo+'_'+uid);if((await tx.get(ref)).exists())return;
+  const contar=await sumarTope(tx,'vistas',yo+'_'+uid,topeVistas(),`Ya abriste ${topeVistas()} contactos nuevos hoy. Los que te digan Jalo no cuentan.`);
+  tx.set(ref,{patronUid:yo,trabajadorUid:uid,creado:F.serverTimestamp()});contar()})}
 async function verContacto(uid){
  if(!S.user){S.quiere='patron';go('entrar');return}
  if(!puedeContactar()&&!puedeEmpezarPrueba()){set({pw:'e'});return}
@@ -385,6 +399,7 @@ async function verContacto(uid){
   // La cuenta pudo quedarse atrás: si ya juntó 3 Jalos, la prueba ya empezó sola.
   if(!puedeContactar()){const p=await F.getDoc(D('patrones',S.user.uid));S.patron=p.data();
    if(!S.patron.pruebaInicio){await F.updateDoc(D('patrones',S.user.uid),{pruebaInicio:F.serverTimestamp()});S.patron=(await F.getDoc(D('patrones',S.user.uid))).data()}}
+  await abrirVista(uid);
   const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()}catch(e){if(String(e.code).includes('permission')){S.pw='e';return}throw e}})}
 
 // ---------- Reportar y ocultar ----------
@@ -486,7 +501,7 @@ function vacCard(v,big){const yo=S.perfil?MCOORD[S.perfil.muni]:null;const d=yo?
   ${v.jalos?`<span style="font-size:13px;font-weight:700;color:#9A3412">${v.jalos} ${v.jalos===1?'persona ya le dijo':'personas ya le dijeron'} Jalo</span>`:''}
   ${big?(ya?`<div style="background:#E8F5EC;color:#14532D;border-radius:10px;padding:12px;font-size:14px;font-weight:600;line-height:1.45">✓ Ya le avisamos que quieres jalar. Le aparece tu perfil.</div>
     ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola, vi su vacante de ${v.oficio} en Hay Jale y quiero jalar.`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`:`<button type="button" class="btn green" ${click(()=>verContactoPatron(v.patronUid))}>${WA_ICO}Ver su WhatsApp</button>`}`
-   :S.pw==='w'?paywall('w'):`<button type="button" class="btn" style="font-weight:800;font-size:18px" ${S.busy?'disabled':''} ${click(()=>jalo(v))}>Jalo</button>`)+reportarUI('vacante',v.id,v.patronUid):''}
+   :S.pw==='ine'?`<div class="card" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:10px;background:#FFFBF5"><span class="h" style="font-size:20px">Verifica tu INE para decir Jalo</span><span style="font-size:15px;line-height:1.5">Así el patrón sabe que eres tú. ${ineTexto()}</span>${ineBtn((S.contacto&&S.contacto.nombre)||'')}<button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>set({pw:null}))}>Ahorita no</button></div>`:S.pw==='w'?paywall('w'):`<button type="button" class="btn" style="font-weight:800;font-size:18px" ${S.busy?'disabled':''} ${click(()=>jalo(v))}>Jalo</button>`)+reportarUI('vacante',v.id,v.patronUid):''}
  </div>`}
 function mapa(){
  if(!S.vacantes)return '<div class="body"><p class="muted">Buscando jale…</p></div>';
@@ -511,18 +526,24 @@ function initMapa(){const el=document.getElementById('map');if(!el)return;
 async function jalo(v){
  if(!S.user){S.quiere='trabajador';go('entrar');return}
  if(!S.perfil){go('regTrabajador');return}
+ if(v.patronUid===S.user.uid){toast('Esta vacante es tuya');return}
+ if(!S.perfil.ine){const p=await F.getDoc(D('perfiles',S.user.uid)).catch(()=>null);if(p&&p.exists())S.perfil=p.data()}
+ if(!S.perfil.ine){set({pw:'ine'});return}
  if(!fundadorVigente()&&!planVigente()){set({pw:'w'});return}
  await trabajo(async()=>{
   // Todo junto o nada: el Jalo, la cuenta de la vacante y la del patrón (con el tercero empiezan sus 30 días).
   await F.runTransaction(db,async tx=>{
    const rp=D('patrones',v.patronUid),rv=D('vacantes',v.id);
-   const [p,va]=[await tx.get(rp),await tx.get(rv)];
+   const rt=D('tratos',S.user.uid+'_'+v.patronUid);
+   const [p,va,tr]=[await tx.get(rp),await tx.get(rv),await tx.get(rt)];
    if(!p.exists()||!va.exists()||va.data().estado!=='abierta'||vencida(va.data())){const e=new Error('cerrada');e.msg='Esta vacante ya se cerró. Busca otra en el mapa.';throw e}
+   const contar=await sumarTope(tx,'jalos',v.id+'_'+S.user.uid,TOPE_JALOS,`Ya dijiste Jalo ${TOPE_JALOS} veces hoy.`);
    const n=(p.data().interesados||0)+1,cambio={interesados:n,ultimoJalo:v.id};
    if(n>=3&&!p.data().pruebaInicio)cambio.pruebaInicio=F.serverTimestamp();
    tx.set(D('jalos',v.id+'_'+S.user.uid),{vacanteId:v.id,patronUid:v.patronUid,trabajadorUid:S.user.uid,nombreCorto:S.perfil.nombreCorto,oficio:S.perfil.oficio,creado:F.serverTimestamp()});
    tx.update(rv,{jalos:va.data().jalos+1});
-   tx.update(rp,cambio);
+   tx.update(rp,cambio);contar();
+   if(!tr.exists())tx.set(rt,{trabajadorUid:S.user.uid,patronUid:v.patronUid,vacanteId:v.id,creado:F.serverTimestamp()});
   });
   v.jalos=(v.jalos||0)+1;S.misJalos=(S.misJalos||[]).concat([v.id]);
  })}
