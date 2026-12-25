@@ -100,7 +100,7 @@ const D=(...p)=>F.doc(db,...p);
 // ---------- Estado ----------
 const S={screen:'inicio',hist:[],user:null,rol:null,perfil:null,patron:null,contacto:null,plan:null,admin:false,quiere:null,
  busy:false,error:'',oficio:'Todos',muni:'Todos',soloDisp:false,
- regSel:[],q:'',showAll:false,
+ regSel:[],q:'',showAll:false,planSel:null,
  perfiles:null,vacantes:null,misVac:null,misJalos:null,jalosPatron:null,
  selPerfil:null,draft:{},selVac:null,contactoVisto:{},pw:null,pick:null,mapAll:true,adminData:null};
 const dv=(id,def)=>S.draft[id]!==undefined?S.draft[id]:def;
@@ -130,8 +130,17 @@ const precioContratista=()=>Date.now()<FIN_PRECIO_FUNDADOR.getTime()?199:299;
 async function llamar(ruta,body){const t=await auth.currentUser.getIdToken();
  const r=await fetch(SRV+ruta,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify(body||{})});
  const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Servidor');e.msg=d.error;throw e}return d}
-async function verificarIne(){await trabajo(async()=>{const d=await llamar('/ine/sesion');location.href=d.url})}
-async function pagar(plan){await trabajo(async()=>{const d=await llamar('/pago/crear',{plan});location.href=d.url})}
+async function verificarIne(){await trabajo(async()=>{
+ // Quien ya verificó su INE como trabajador o como patrón no la paga ni la repite para el otro perfil.
+ if((S.perfil&&S.perfil.ine)||(S.patron&&S.patron.ine)){const r=await llamar('/ine/revisar');if(r.ine){await cargarCuenta(S.user);S.pw=null;toast('¡Listo! Tu INE quedó verificada');return}}
+ const d=await llamar('/ine/sesion');location.href=d.url})}
+// Al pagar se guarda lo que la persona quería hacer, para regresarla justo ahí.
+function guardarSigue(){const x=S.screen==='vacante'?{sc:'vacante'}:S.screen==='perfil'&&S.selPerfil?{sc:'perfil',id:S.selPerfil.id}:null;try{x?sessionStorage.setItem('hj_sigue',JSON.stringify(x)):sessionStorage.removeItem('hj_sigue')}catch(e){}}
+async function seguir(){let x=null;try{x=JSON.parse(sessionStorage.getItem('hj_sigue'));sessionStorage.removeItem('hj_sigue')}catch(e){}
+ S.hist=['buscar'];S.pw=null;S.screen='cuenta';if(!x)return;
+ if(x.sc==='vacante')S.screen='vacante';
+ else if(x.id){const r=await F.getDoc(D('perfiles',x.id)).catch(()=>null);if(r&&r.exists()){S.selPerfil={id:x.id,...r.data()};S.screen='perfil'}}}
+async function pagar(plan){guardarSigue();await trabajo(async()=>{const d=await llamar('/pago/crear',{plan});location.href=d.url})}
 const ineBtn=n=>ineAuto()?`<button type="button" class="btn green" ${click(verificarIne)} ${S.busy?'disabled':''}>Verificar mi INE ahora</button>`
  :`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, soy ${n}. Me inscribí en Hay Jale. Aquí va mi INE para verificar mi perfil.`)}" target="_blank" rel="noopener">${WA_ICO}Mandar mi INE por WhatsApp</a>`;
 const ineTexto=()=>ineAuto()?'Toma una foto de tu INE y una selfie desde tu celular. En un par de minutos tu perfil queda con la palomita de verificado. Tu INE no se publica.'
@@ -141,18 +150,55 @@ async function revisarRegreso(){if(!SRV||!S.user)return;const q=new URLSearchPar
  const limpiar=()=>history.replaceState(null,'',location.pathname);
  try{
   if(q.has('ine')){limpiar();const d=await llamar('/ine/revisar');await cargarCuenta(S.user);S.perfiles=null;S.hist=[];S.screen='cuenta';cargar('cuenta');
-   toast(d.ine?'¡Listo! Tu INE quedó verificada':d.estado==='Declined'?'No se pudo verificar tu INE. Intenta otra vez con buena luz.':'Tu INE se está revisando. Te avisamos en unos minutos.')}
+   toast(d.ine?'¡Listo! Tu INE quedó verificada':d.estado==='Duplicada'?'Esa INE ya está registrada en otra cuenta de Hay Jale. Entra con esa cuenta o escríbenos.':d.estado==='Ilegible'?'No se alcanzó a leer el número de tu INE. Intenta otra vez con buena luz.':d.estado==='Declined'?'No se pudo verificar tu INE. Intenta otra vez con buena luz.':'Tu INE se está revisando. Te avisamos en unos minutos.')}
   else if(q.has('pago')){limpiar();
    if(q.get('pago')==='error'){toast('El pago no se completó. Puedes intentar otra vez.');return}
-   const d=await llamar('/pago/revisar',{ordenId:q.get('order_id')||undefined});await cargarCuenta(S.user);S.hist=[];S.screen='cuenta';
+   const d=await llamar('/pago/revisar',{ordenId:q.get('order_id')||undefined});await cargarCuenta(S.user);if(d.activo)await seguir();else{S.hist=[];S.screen='cuenta'}
    toast(d.activo?'¡Pago recibido! Tu plan ya está activo':'Tu pago está pendiente. En cuanto se acredite, tu plan se activa solo.')}
  }catch(e){console.error(e);toast(e.msg||'No pudimos revisar el resultado. Intenta en un momento.')}
  render()}
 const hace=ts=>{if(!ts||!ts.toDate)return 'hace un momento';const m=Math.round((Date.now()-ts.toDate())/60000);if(m<60)return `hace ${Math.max(1,m)} min`;const h=Math.round(m/60);if(h<24)return `hace ${h} ${h===1?'hora':'horas'}`;const d=Math.round(h/24);return `hace ${d} ${d===1?'día':'días'}`};
 const fundadorVigente=()=>Date.now()<FIN_FUNDADOR.getTime();
 const planVigente=()=>S.plan&&S.plan.activo&&S.plan.hasta&&S.plan.hasta.toDate()>new Date();
-const pruebaPatron=()=>{const p=S.patron&&S.patron.primeraVacante;return p&&p.toDate&&Date.now()<p.toDate().getTime()+30*864e5};
-const puedeContactar=()=>S.admin||planVigente()||(S.rol==='trabajador'&&fundadorVigente())||(S.rol==='patron'&&pruebaPatron());
+const DIAS30=30*864e5;
+const planPatron=()=>planVigente()&&S.plan.plan!=='trabajador';
+// Los 30 días gratis corren desde que el patrón abre su primer WhatsApp o junta 3 Jalos, lo que pase primero.
+const pruebaInicio=()=>{const p=S.patron&&S.patron.pruebaInicio;return p&&p.toDate?p.toDate().getTime():0};
+const pruebaPatron=()=>pruebaInicio()>0&&Date.now()<pruebaInicio()+DIAS30;
+const pruebaPorEmpezar=()=>!!S.patron&&!S.patron.pruebaInicio;
+const puedePublicar=()=>S.admin||planPatron()||pruebaPorEmpezar()||pruebaPatron();
+// Ver el WhatsApp de un trabajador es cosa de patrones; ser trabajador fundador no lo abre.
+const puedeContactar=()=>S.admin||planPatron()||pruebaPatron();
+const puedeEmpezarPrueba=()=>pruebaPorEmpezar()&&!!S.patron.primeraVacante;
+const vencida=v=>{const c=v.creada||v.creado;return !!(c&&c.toDate)&&Date.now()>c.toDate().getTime()+DIAS30};
+const textoPlan=(sin)=>{const t=S.rol==='trabajador';return planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':S.rol!=='patron'?sin:pruebaPatron()?'Prueba gratis hasta el '+new Date(pruebaInicio()+DIAS30).toLocaleDateString('es-MX'):pruebaPorEmpezar()?'Tus 30 días gratis todavía no empiezan':sin};
+// Límites de vacantes: los mismos cupos que revisan las reglas.
+const planEs=n=>planVigente()&&S.plan.plan===n;
+const esParticular=()=>!!S.patron&&String(S.patron.tipo||'').startsWith('Particular');
+const enPrueba=()=>pruebaPorEmpezar()||pruebaPatron();
+function cuposPosibles(){const u=S.user.uid;
+ if(S.admin||planEs('constructora'))return null; // sin límite
+ const l=[];
+ if((planPatron()&&!planEs('particular'))||(enPrueba()&&!esParticular()))l.push(u+'_abierta_1',u+'_abierta_2',u+'_abierta_3');
+ if(enPrueba()&&esParticular())l.push(u+'_gratis');
+ if(planEs('particular')&&S.plan.pago)l.push(u+'_pago_'+S.plan.pago);
+ return l}
+async function elegirCupo(tx,l){
+ for(const id of l){const c=await tx.get(D('cupos',id));if(!c.exists())return id;
+  if(!id.includes('_abierta_'))continue;
+  const v=await tx.get(D('vacantes',c.data().vacante));if(!v.exists()||v.data().estado!=='abierta'||vencida(v.data()))return id}
+ const e=new Error('cupo');e.msg=l.some(x=>x.includes('_abierta_'))?'Ya tienes 3 vacantes abiertas. Cierra una en Mis vacantes'+(TIENDA?'.':' o cambia al plan Ilimitado.'):'Ya usaste tu vacante.'+(TIENDA?'':' Para publicar otra, paga otra o activa el plan Contratista.');throw e}
+// Topes por día, contados en la base de datos: 24 horas desde el primero.
+const TOPE_JALOS=5,topeVistas=()=>planEs('constructora')?50:planPatron()&&!planEs('particular')?20:10,TOPE_PRUEBA=50;
+// Igual que en las reglas: un teléfono en un texto público no se acepta.
+const traeTel=t=>/([0-9][ .()+_-]{0,3}){9,}/.test(t);
+const AVISO_TEL='No pongas teléfonos aquí: tu WhatsApp ya está en tu cuenta y la app lo comparte cuando toca.';
+async function sumarTope(tx,tipo,mov,max,aviso){
+ const ref=D('topes',S.user.uid+'_'+tipo),t=await tx.get(ref),a=t.exists()?t.data():null;
+ const sigue=a&&Date.now()<a.desde.toDate().getTime()+864e5;
+ if(sigue&&a.n>=max){const e=new Error('tope');e.msg=aviso+' Puedes seguir a partir de las '+new Date(a.desde.toDate().getTime()+864e5).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'});throw e}
+ if(tipo==='vistas'&&!planPatron()&&a&&a.total>=TOPE_PRUEBA){const e=new Error('tope');e.msg=`Ya abriste los ${TOPE_PRUEBA} contactos de tu prueba gratis. Los que te digan Jalo no cuentan.`;throw e}
+ return ()=>tx.set(ref,{total:(a?a.total:0)+1,n:sigue?a.n+1:1,desde:sigue?a.desde:F.serverTimestamp(),ultimo:mov,act:F.serverTimestamp()})}
 let toastT;function toast(t){clearTimeout(toastT);let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;toastT=setTimeout(()=>el.remove(),3500)}
 
 function go(sc){S.hist.push(S.screen);S.screen=sc;S.draft={};S.error='';S.pw=null;S.rep=null;render();window.scrollTo(0,0);cargar(sc)}
@@ -196,7 +242,7 @@ function quiero(rol){S.quiere=rol;if(!S.user){go('entrar');return}S.hist=[];go(s
 // ---------- Carga de datos por pantalla ----------
 async function cargar(sc){try{
  if(sc==='buscar'&&!S.perfiles){const r=await F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)));S.perfiles=r.docs.map(d=>({id:d.id,...d.data()})).filter(w=>!OCULTOS.has(w.id));render()}
- if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.limit(300)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()})).filter(v=>!OCULTOS.has(v.patronUid)).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.limit(300)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
+ if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.limit(300)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()})).filter(v=>!OCULTOS.has(v.patronUid)&&!vencida(v)).sort((a,b)=>(b.destacada===true)-(a.destacada===true)||((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.limit(300)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
  if(sc==='misVacantes'&&S.user){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('patronUid','==',S.user.uid),F.limit(200)));S.misVac=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('patronUid','==',S.user.uid),F.limit(500)));S.jalosPatron=j.docs.map(d=>d.data()).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));render()}
  if(sc==='admin'&&S.admin){const [a,b,c]=await Promise.all([F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'patrones'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)))]);
   const rep=LISTO.cuentas?(await llamar('/reportes/lista').catch(()=>({}))).reportes:null;
@@ -261,13 +307,15 @@ async function guardarTrabajador(){
  const nombre=v('tn'),wa=v('tw');
  if(nombre.split(/\s+/).length<2){set({error:'Escribe tu nombre y apellido.'});return}
  if(!telOk(wa)){set({error:'El WhatsApp debe tener 10 dígitos.'});return}
+ if(traeTel(v('tp'))||traeTel(nombre)){set({error:AVISO_TEL});return}
  if(!S.regSel.length){set({error:'Elige al menos un oficio.'});return}
  const herr=Object.keys(HERR).find(k=>HERR[k]===v('th'));
  await trabajo(async()=>{
   const uid=S.user.uid,nuevo=!S.perfil;
-  const perfil={nombreCorto:corto(nombre),iniciales:inis(nombre),oficios:S.regSel.slice(),oficio:S.regSel[0],muni:v('tm'),herr,disp:v('td'),dispYa:v('td')!==DISP[3],precio:v('tp')||'A tratar',act:F.serverTimestamp(),ine:S.perfil?S.perfil.ine:false};
+  const fijo=S.perfil&&S.perfil.ine;
+  const perfil={nombreCorto:fijo?S.perfil.nombreCorto:corto(nombre),iniciales:fijo?S.perfil.iniciales:inis(nombre),oficios:S.regSel.slice(),oficio:S.regSel[0],muni:v('tm'),herr,disp:v('td'),dispYa:v('td')!==DISP[3],precio:v('tp')||'A tratar',act:F.serverTimestamp(),ine:S.perfil?S.perfil.ine:false};
   if(nuevo)perfil.creado=F.serverTimestamp();
-  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)});
+  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)},{merge:true});
   await F.setDoc(D('perfiles',uid),perfil,{merge:true});
   await cargarCuenta(S.user);S.perfiles=null;
   S.hist=[];S.screen=nuevo?'listoTrabajador':'cuenta';
@@ -297,31 +345,54 @@ function regPatron(){const p=S.patron||{},c=S.contacto||{};
 async function guardarPatron(){
  const v=id=>document.getElementById(id).value.trim();
  const nombre=v('pe'),wa=v('pw');
+ if(traeTel(nombre)){set({error:AVISO_TEL});return}
  if(nombre.length<3){set({error:'Escribe el nombre de tu empresa o el tuyo.'});return}
  if(!telOk(wa)){set({error:'El WhatsApp debe tener 10 dígitos.'});return}
  await trabajo(async()=>{
   const uid=S.user.uid,nuevo=!S.patron;
   const tipo=S.tipoSel||(S.patron&&S.patron.tipo)||'Constructora';
-  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)});
+  await F.setDoc(D('contactos',uid),{nombre,whatsapp:tel(wa)},{merge:true});
   if(nuevo)await F.setDoc(D('patrones',uid),{tipo,muni:v('pm'),nombreCorto:tipo.startsWith('Particular')?'Particular':corto(nombre),ine:false,creado:F.serverTimestamp()});
   else await F.updateDoc(D('patrones',uid),{tipo,muni:v('pm'),nombreCorto:tipo.startsWith('Particular')?'Particular':corto(nombre)});
   await cargarCuenta(S.user);
   S.hist=[];S.screen=nuevo?'buscar':'cuenta';cargar(S.screen);
  })}
 
+// Las tres opciones del patrón, juntas para compararlas, y un solo botón con el precio.
+function planesPatron(){const pc=precioContratista();return [
+ {id:'particular',n:'Una vacante',p:149,v:'1 vacante',l:['1 vacante durante 30 días','10 contactos nuevos al día'],nota:'Para una sola obra o un arreglo en tu casa.'},
+ {id:'contratista',n:'Contratista',p:pc,v:'Hasta 3',l:['Hasta 3 vacantes abiertas a la vez, y al cerrar una publicas otra','20 contactos nuevos al día'],nota:`Por $${pc-149} más que una sola vacante. Menos que un día de un oficial.${pc<299?' Precio de fundador si pagas antes del 31 de marzo; después $299.':''}`},
+ {id:'constructora',n:'Ilimitado',p:1499,v:'Sin límite',l:['Vacantes sin límite','Tus vacantes salen primero en la lista','50 contactos nuevos al día'],nota:'Para quien trae muchas obras a la vez.'}]}
+function ineTarjeta(t,d){return `<div class="card" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:10px;background:#FFFBF5"><span class="h" style="font-size:20px">${t}</span><span style="font-size:15px;line-height:1.5">${d} ${ineTexto()}</span>${ineBtn((S.contacto&&S.contacto.nombre)||'')}</div>`}
+function ofertas(){const l=planesPatron(),conviene=esParticular()?'particular':'contratista',x=l.find(o=>o.id===(S.planSel||conviene));
+ return `<div role="group" aria-label="Elige una opción" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end">${l.map(o=>{const si=o===x;return `<div style="display:flex;flex-direction:column;gap:4px">
+   ${o.id===conviene?`<span style="font-size:12px;font-weight:700;color:#9A3412;text-align:center">${conviene==='particular'?'Para tu casa':'Conviene más'}</span>`:''}
+   <button type="button" aria-pressed="${si}" style="font:inherit;color:inherit;cursor:pointer;border-radius:12px;padding:${o.id===conviene?'16px':'10px'} 4px;background:${si?'#FDEBDD':'#fff'};border:2px solid ${si?'#C2410C':'#D6D3D1'};display:flex;flex-direction:column;align-items:center;gap:4px" ${click(()=>set({planSel:o.id}))}>
+   <span style="font-size:13px;font-weight:700">${o.n}</span><span class="h" style="font-size:22px;color:${si?'#C2410C':'#1C1917'}">$${o.p.toLocaleString('es-MX')}</span><span class="muted" style="font-size:12px">${o.v}</span></button></div>`}).join('')}</div>
+  <div style="display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.4">${x.l.map(t=>`<span><span class="ok">✓</span> ${t}</span>`).join('')}<span class="muted" style="font-size:14px">${x.nota}</span></div>
+  ${!S.user?`<button type="button" class="btn" ${click(()=>go('entrar'))}>Entra para pagar</button>`:pagoAuto()?`<button type="button" class="btn" ${click(()=>pagar(x.id))} ${S.busy?'disabled':''}>${S.busy?'Abriendo Mercado Pago…':`Pagar $${x.p.toLocaleString('es-MX')}`}</button>`
+   :`<a class="btn" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar el plan ${x.n} de Hay Jale. Mi correo de la cuenta es ${S.user.email}.`)}" target="_blank" rel="noopener">Activar por WhatsApp, $${x.p.toLocaleString('es-MX')}</a>`}
+  <span class="muted" style="font-size:13px;line-height:1.4;text-align:center">Es un solo pago por 30 días. No se renueva solo.${pagoAuto()?' Con tarjeta se activa al momento; en OXXO, cuando se acredite el pago.':''}</span>`}
+
 function paywall(k){const w=k==='w';
  if(TIENDA)return `<div class="card" role="dialog" aria-label="Función no disponible" style="display:flex;flex-direction:column;gap:12px">
   <span class="h" style="font-size:20px;line-height:1.2">${w?'Tu cuenta no incluye decir Jalo':'Tu cuenta no incluye ver contactos'}</span>
-  <span style="font-size:15px;line-height:1.5">${w?'Puedes seguir viendo todo el jale del mapa.':S.patron&&S.patron.primeraVacante?'Puedes seguir viendo los perfiles y publicando vacantes.':'Al publicar tu primera vacante tienes <strong>30 días gratis</strong> para ver nombres y escribirles por WhatsApp.'}</span>
-  ${!w&&!(S.patron&&S.patron.primeraVacante)?`<button type="button" class="btn" ${click(()=>go('vacante'))}>Publicar vacante gratis</button>`:''}
+  <span style="font-size:15px;line-height:1.5">${w?'Puedes seguir viendo todo el jale del mapa.':S.patron&&!puedePublicar()?'Puedes seguir viendo los perfiles.':'Publica tu primera vacante y tienes <strong>30 días gratis</strong> para ver nombres y escribirles por WhatsApp.'}</span>
+  ${!w&&(!S.patron||puedePublicar())?`<button type="button" class="btn" ${click(()=>go('vacante'))}>Publicar vacante gratis</button>`:''}
   <button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>set({pw:null}))}>Entendido</button></div>`;
+ if(!w&&S.patron&&!puedePublicar()){const q=S.screen==='perfil'&&S.selPerfil?S.selPerfil.nombreCorto:'';
+  return `<div class="card" role="dialog" aria-label="Elegir plan" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:14px;background:#FFFBF5">
+   <span class="h" style="font-size:22px;line-height:1.2">${q?`Escríbele a ${esc(q)} hoy mismo`:'Publica hoy tu vacante'}</span>
+   <span style="font-size:15px;line-height:1.5">Tus 30 días gratis ya terminaron. ${q?'Al activar tu plan regresas aquí y ves su WhatsApp.':'Al activar tu plan regresas aquí y tu vacante sale en el mapa en cuanto la publiques.'}</span>
+   ${ofertas()}
+   <button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>{if(S.screen==='vacante')back();else set({pw:null})})}>Ahorita no</button></div>`}
  return `<div class="card" role="dialog" aria-label="Desbloquear" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:12px;background:#FFFBF5">
   <span class="h" style="font-size:20px;line-height:1.2">${w?'Esta obra te está esperando':'Ya hay gente lista para tu obra'}</span>
   <span style="font-size:15px;line-height:1.5">${w?'Para decirle <strong>Jalo</strong> activa <strong>Trabajador Verificado</strong>.':'Publica tu primera vacante y tienes <strong>30 días gratis</strong> para ver nombres y escribirles por WhatsApp. Después, plan <strong>Contratista</strong>.'}</span>
   <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="h" style="font-size:30px;color:#C2410C">${w?'$49':'$'+precioContratista()}</span><span class="muted">al mes</span><span class="tag" style="color:#14532D;background:#E8F5EC">${w?'Menos de lo que ganas en una hora':'Menos que un día de un oficial'}</span></div>
   ${w?'':`<button type="button" class="btn" ${click(()=>go('vacante'))}>Publicar vacante gratis</button>`}
   ${pagoAuto()?`<button type="button" class="${w?'btn':'btn out'}" ${click(()=>go('planes'))}>Activar mi plan</button>`:`<a class="${w?'btn':'btn out'}" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar mi plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${w?WA_ICO:''}Activar mi plan por WhatsApp</a>`}
-  <span class="muted" style="font-size:12px;line-height:1.4;text-align:center">Pago en OXXO, transferencia o tarjeta. Cancelas cuando quieras.</span>
+  <span class="muted" style="font-size:12px;line-height:1.4;text-align:center">Pago en OXXO, transferencia o tarjeta. Es un solo pago por 30 días; no se renueva solo.</span>
   <button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>set({pw:null}))}>Ahorita no</button></div>`}
 
 function wCard(w,lejos){const d=lejos?distM(S.muni,w.muni):0;
@@ -359,19 +430,32 @@ function buscar(){
 function perfil(){const w=S.selPerfil;if(!w)return '';const c=S.contactoVisto[w.id];
  return `<div class="body" style="gap:14px">
  <div style="display:flex;gap:14px;align-items:center"><span class="av" style="width:64px;height:64px;font-size:20px">${esc(w.iniciales)}</span>
-  <div style="display:flex;flex-direction:column;gap:4px"><span class="h" style="font-size:21px">${esc(c&&c.nombre||w.nombreCorto)}</span><span class="muted" style="font-size:14px">${esc((w.oficios||[]).join(', '))} · ${esc(w.muni)}</span><span class="ok" style="font-size:13px">✓ Identidad verificada con INE</span></div></div>
+  <div style="display:flex;flex-direction:column;gap:4px"><span class="h" style="font-size:21px">${esc(c&&(c.nombreIne||c.nombre)||w.nombreCorto)}</span><span class="muted" style="font-size:14px">${esc((w.oficios||[]).join(', '))} · ${esc(w.muni)}</span>${w.ine===true?'<span class="ok" style="font-size:13px">✓ Identidad verificada con INE</span>':'<span style="font-size:13px;font-weight:700;color:#9A3412">INE sin verificar todavía</span>'}</div></div>
  <div class="grid2"><div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Cobra</div><div style="font-weight:700">${esc(w.precio||'A tratar')}</div></div>
   <div class="card" style="padding:12px"><div class="muted" style="font-size:12px">Herramienta</div><div style="font-weight:700">${esc(HERR[w.herr]||'No dijo')}</div></div></div>
  <div class="card"><span style="font-size:15px;font-weight:700;color:${w.dispYa?'#15803D':'#57534E'}">${esc(w.disp||'')}</span></div>
- ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola ${c.nombre.split(' ')[0]}, te vi en Hay Jale. Tengo jale de ${(w.oficios||[''])[0]}, ¿te interesa?`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`
-  :S.pw==='e'?paywall('e'):`<button type="button" class="btn" ${S.busy?'disabled':''} ${click(()=>verContacto(w.id))}>${puedeContactar()?WA_ICO+'Ver su WhatsApp':LOCK+'Desbloquear contacto'}</button>`}
+ ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola ${(c.nombreIne||c.nombre).split(' ')[0]}, te vi en Hay Jale. Tengo jale de ${(w.oficios||[''])[0]}, ¿te interesa?`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`
+  :S.pw==='inep'?ineTarjeta('Verifica tu INE para ver su WhatsApp','Así los trabajadores saben quién les escribe. Se hace una sola vez.'):S.pw==='e'?paywall('e'):`<button type="button" class="btn" ${S.busy?'disabled':''} ${click(()=>verContacto(w.id))}>${puedeContactar()||puedeEmpezarPrueba()?WA_ICO+'Ver su WhatsApp':LOCK+'Desbloquear contacto'}</button>${!puedeContactar()&&puedeEmpezarPrueba()?'<span class="muted" style="font-size:13px;text-align:center">Al abrir tu primer WhatsApp empiezan tus 30 días gratis.</span>':''}`}
  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
  ${reportarUI('perfil',w.id,w.id)}
  </div>`}
+// Quien ya le dijo Jalo a este patrón no gasta tope; los demás sí, una sola vez cada uno.
+async function abrirVista(uid){const yo=S.user.uid;
+ if(S.admin)return;
+ if((await F.getDoc(D('tratos',uid+'_'+yo))).exists())return;
+ await F.runTransaction(db,async tx=>{const ref=D('vistas',yo+'_'+uid);if((await tx.get(ref)).exists())return;
+  const contar=await sumarTope(tx,'vistas',yo+'_'+uid,topeVistas(),`Ya abriste ${topeVistas()} contactos nuevos hoy. Los que te digan Jalo no cuentan.`);
+  tx.set(ref,{patronUid:yo,trabajadorUid:uid,creado:F.serverTimestamp()});contar()})}
 async function verContacto(uid){
  if(!S.user){S.quiere='patron';go('entrar');return}
- if(!puedeContactar()){set({pw:'e'});return}
- await trabajo(async()=>{try{const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()}catch(e){if(String(e.code).includes('permission')){S.pw='e';return}throw e}})}
+ if(S.patron&&!S.patron.ine&&!S.admin&&(S.patron.primeraVacante||planPatron())){set({pw:'inep'});return}
+ if(!puedeContactar()&&!puedeEmpezarPrueba()){set({pw:'e'});return}
+ await trabajo(async()=>{try{
+  // La cuenta pudo quedarse atrás: si ya juntó 3 Jalos, la prueba ya empezó sola.
+  if(!puedeContactar()){const p=await F.getDoc(D('patrones',S.user.uid));S.patron=p.data();
+   if(!S.patron.pruebaInicio){await F.updateDoc(D('patrones',S.user.uid),{pruebaInicio:F.serverTimestamp()});S.patron=(await F.getDoc(D('patrones',S.user.uid))).data()}}
+  await abrirVista(uid);
+  const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()}catch(e){if(String(e.code).includes('permission')){S.pw='e';return}throw e}})}
 
 // ---------- Reportar y ocultar ----------
 const MOTIVOS=['Datos falsos','Fraude o cobro indebido','Ofensivo o discriminatorio','No es de construcción','Otro'];
@@ -410,6 +494,8 @@ async function borrarCuenta(){await trabajo(async()=>{
 
 let pickMap;
 function vacante(){if(!S.patron)return `<div class="body"><p>Primero completa los datos de tu empresa.</p><button class="btn" type="button" ${click(()=>go('regPatron'))}>Completar datos</button></div>`;
+ if(!S.patron.ine&&!S.admin)return `<div class="body">${ineTarjeta('Verifica tu INE para publicar','Así los trabajadores saben que la obra es real. Se hace una sola vez.')}</div>`;
+ if(!puedePublicar())return `<div class="body">${paywall('e')}</div>`;
  return `<form class="body" id="fVac" novalidate>
   <label for="vo" class="lbl">Oficio que necesitas</label><select id="vo" class="field">${opts(OFICIOS,dv('vo',S.oficio!=='Todos'?S.oficio:'Albañil oficial'))}</select>
   <div class="grid2"><div style="display:flex;flex-direction:column;gap:6px"><label for="vc" class="lbl">¿Cuántos?</label><input id="vc" class="field" type="number" inputmode="numeric" min="1" max="50" value="${esc(dv('vc','1'))}"></div>
@@ -418,7 +504,7 @@ function vacante(){if(!S.patron)return `<div class="body"><p>Primero completa lo
   <span class="lbl">Toca el mapa donde está la obra (aproximado)</span><div id="mapPick" role="application" aria-label="Elegir ubicación de la obra"></div>
   <label for="vd" class="lbl">Duración y detalles</label><textarea id="vd" class="field" placeholder="3 semanas, colado de losa, entrada 8 am">${esc(dv('vd',''))}</textarea>
   ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
-  <button type="submit" class="btn" ${S.busy?'disabled':''}>${S.busy?'Publicando…':'Publicar vacante gratis'}</button>
+  <button type="submit" class="btn" ${S.busy?'disabled':''}>${S.busy?'Publicando…':planPatron()?'Publicar vacante':'Publicar vacante gratis'}</button>
   <span class="muted" style="font-size:12px;line-height:1.4">La ubicación exacta no se publica: el punto en el mapa se mueve unas cuadras.</span></form>`}
 function initPick(){const el=document.getElementById('mapPick');if(!el||typeof L==='undefined')return;
  const m=L.map(el,{zoomControl:true});L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap · © CARTO'}).addTo(m);
@@ -429,10 +515,15 @@ function initPick(){const el=document.getElementById('mapPick');if(!el||typeof L
 async function publicarVacante(){
  const v=id=>document.getElementById(id).value.trim();
  const n=Math.max(1,Math.min(50,parseInt(v('vc'))||1));
+ if(traeTel(v('vd'))||traeTel(v('vp'))){set({error:AVISO_TEL});return}
  await trabajo(async()=>{
   const base=S.pick||MCOORD[v('vm')],j=()=>(Math.random()-.5)*0.004;
   const vac={patronUid:S.user.uid,oficio:v('vo'),n,pago:v('vp')||'A tratar',muni:v('vm'),detalles:v('vd').slice(0,400),lat:base[0]+j(),lng:base[1]+j(),tipo:S.patron.tipo,nombreCorto:S.patron.nombreCorto,estado:'abierta',jalos:0,creada:F.serverTimestamp()};
-  const ref=await F.addDoc(F.collection(db,'vacantes'),vac);
+  const ref=F.doc(F.collection(db,'vacantes')),cupos=cuposPosibles();
+  if(planEs('constructora'))vac.destacada=true;
+  await F.runTransaction(db,async tx=>{
+   if(cupos){vac.cupo=await elegirCupo(tx,cupos);tx.set(D('cupos',vac.cupo),{uid:S.user.uid,vacante:ref.id})}
+   tx.set(ref,vac)});
   if(!S.patron.primeraVacante)await F.updateDoc(D('patrones',S.user.uid),{primeraVacante:F.serverTimestamp()});
   await cargarCuenta(S.user);S.vacantes=null;S.pick=null;
   S.ultimaVac={id:ref.id,...vac};S.hist=['buscar'];S.screen='vacantePublicada';
@@ -441,7 +532,7 @@ function vacTexto(v){return `Hay jale en ${v.muni}: ${v.n>1?v.n+' ':''}${v.ofici
 function vacantePublicada(){const v=S.ultimaVac;return `<div class="body" style="align-items:center;text-align:center;padding-top:32px">
  <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
  <h2 class="h" style="margin:0;font-size:24px">Vacante publicada</h2>
- <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Ya sale en el mapa de los trabajadores. Los que digan "Jalo" te aparecen en Mis vacantes.${pruebaPatron()?' Tienes 30 días gratis para ver nombres y WhatsApp de todos.':''}</p>
+ <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Ya sale en el mapa de los trabajadores. Los que digan "Jalo" te aparecen en Mis vacantes.${pruebaPorEmpezar()?' Tus 30 días gratis empiezan cuando junten 3 personas o cuando abras el primer WhatsApp.':''} La vacante dura 30 días publicada.</p>
  <a class="btn green" href="https://wa.me/?text=${encodeURIComponent(vacTexto(v))}" target="_blank" rel="noopener">${WA_ICO}Compartir con mi gente por WhatsApp</a>
  <span class="muted" style="font-size:13px">Mándala a tu cuadrilla y a tus grupos. Entre más la compartas, más rápido se llena.</span>
  <button type="button" class="btn out" ${click(()=>{S.hist=[];go('buscar')})}>Ver gente</button></div>`}
@@ -450,7 +541,7 @@ function misVacantes(){if(!S.misVac)return '<div class="body"><p class="muted">C
  if(!S.misVac.length)return `<div class="body"><p style="font-size:15px">Todavía no publicas vacantes.</p><button type="button" class="btn" ${click(()=>go('vacante'))}>Publicar vacante gratis</button></div>`;
  return `<div class="body" style="gap:12px">${S.misVac.map(v=>{const js=(S.jalosPatron||[]).filter(j=>j.vacanteId===v.id);
   return `<div class="card" style="display:flex;flex-direction:column;gap:8px">
-   <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:700;font-size:16px">${v.n>1?v.n+' × ':''}${esc(v.oficio)}</span><span class="tag" style="background:${v.estado==='abierta'?'#E8F5EC;color:#14532D':'#E7E5E4;color:#57534E'}">${v.estado==='abierta'?'Abierta':'Cerrada'}</span></div>
+   <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:700;font-size:16px">${v.n>1?v.n+' × ':''}${esc(v.oficio)}</span><span class="tag" style="background:${v.estado==='abierta'&&!vencida(v)?'#E8F5EC;color:#14532D':'#E7E5E4;color:#57534E'}">${v.estado!=='abierta'?'Cerrada':vencida(v)?'Venció a los 30 días':'Abierta'}</span></div>
    <span class="muted" style="font-size:13px">${esc(v.muni)} · ${esc(v.pago)} · publicada ${hace(v.creada)}</span>
    <span style="font-weight:700;color:#9A3412">${js.length} ${js.length===1?'persona dijo':'personas dijeron'} Jalo</span>
    ${js.map(j=>`<button type="button" class="tog" ${click(()=>abrirJalo(j.trabajadorUid))}>${esc(j.nombreCorto||'Trabajador')} · ${esc(j.oficio||'')} · ver perfil</button>`).join('')}
@@ -464,14 +555,14 @@ function mapList(){const vs=S.vacantes||[];const mio=(S.perfil&&S.perfil.oficios
 function vacCard(v,big){const yo=S.perfil?MCOORD[S.perfil.muni]:null;const d=yo?km(yo,[v.lat,v.lng]).toFixed(0):null;const ya=(S.misJalos||[]).includes(v.id);const c=S.contactoVisto[v.patronUid];
  return `<div class="card" style="display:flex;flex-direction:column;gap:10px;${big?'border:2px solid #C2410C':''}">
   <div style="display:flex;gap:12px;align-items:flex-start"><span class="av" style="width:44px;height:44px;border-radius:12px;background:${big?'#C2410C':'#1C1917'};font-size:14px">${esc(inis(v.nombreCorto||'H J'))}</span>
-   <span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:700;font-size:16px">${v.n>1?v.n+' × ':''}${esc(v.oficio)}</span><span style="font-size:14px">${esc(c?c.nombre:v.nombreCorto)}</span><span class="muted" style="font-size:13px">${esc(v.tipo||'')}</span></span>
+   <span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:700;font-size:16px">${v.n>1?v.n+' × ':''}${esc(v.oficio)}</span><span style="font-size:14px">${esc(c?c.nombre:v.nombreCorto)}</span><span class="muted" style="font-size:13px">${esc(v.tipo||'')}</span>${v.destacada===true?'<span style="font-size:12px;font-weight:700;color:#9A3412">★ Destacada</span>':''}</span>
    <span style="font-weight:700;color:#C2410C;white-space:nowrap;font-size:15px">${esc(v.pago)}</span></div>
   <div class="muted" style="font-size:13px">📍 ${esc(v.muni)}${d?`, a unos ${d} km de ti`:''} · publicada ${hace(v.creada)}</div>
   ${v.detalles?`<div style="font-size:14px;line-height:1.45">${esc(v.detalles)}</div>`:''}
   ${v.jalos?`<span style="font-size:13px;font-weight:700;color:#9A3412">${v.jalos} ${v.jalos===1?'persona ya le dijo':'personas ya le dijeron'} Jalo</span>`:''}
   ${big?(ya?`<div style="background:#E8F5EC;color:#14532D;border-radius:10px;padding:12px;font-size:14px;font-weight:600;line-height:1.45">✓ Ya le avisamos que quieres jalar. Le aparece tu perfil.</div>
     ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola, vi su vacante de ${v.oficio} en Hay Jale y quiero jalar.`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`:`<button type="button" class="btn green" ${click(()=>verContactoPatron(v.patronUid))}>${WA_ICO}Ver su WhatsApp</button>`}`
-   :S.pw==='w'?paywall('w'):`<button type="button" class="btn" style="font-weight:800;font-size:18px" ${S.busy?'disabled':''} ${click(()=>jalo(v))}>Jalo</button>`)+reportarUI('vacante',v.id,v.patronUid):''}
+   :S.pw==='ine'?`<div class="card" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:10px;background:#FFFBF5"><span class="h" style="font-size:20px">Verifica tu INE para decir Jalo</span><span style="font-size:15px;line-height:1.5">Así el patrón sabe que eres tú. ${ineTexto()}</span>${ineBtn((S.contacto&&S.contacto.nombre)||'')}<button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>set({pw:null}))}>Ahorita no</button></div>`:S.pw==='w'?paywall('w'):`<button type="button" class="btn" style="font-weight:800;font-size:18px" ${S.busy?'disabled':''} ${click(()=>jalo(v))}>Jalo</button>`)+reportarUI('vacante',v.id,v.patronUid):''}
  </div>`}
 function mapa(){
  if(!S.vacantes)return '<div class="body"><p class="muted">Buscando jale…</p></div>';
@@ -496,26 +587,40 @@ function initMapa(){const el=document.getElementById('map');if(!el)return;
 async function jalo(v){
  if(!S.user){S.quiere='trabajador';go('entrar');return}
  if(!S.perfil){go('regTrabajador');return}
+ if(v.patronUid===S.user.uid){toast('Esta vacante es tuya');return}
+ if(!S.perfil.ine){const p=await F.getDoc(D('perfiles',S.user.uid)).catch(()=>null);if(p&&p.exists())S.perfil=p.data()}
+ if(!S.perfil.ine){set({pw:'ine'});return}
  if(!fundadorVigente()&&!planVigente()){set({pw:'w'});return}
  await trabajo(async()=>{
-  await F.setDoc(D('jalos',v.id+'_'+S.user.uid),{vacanteId:v.id,patronUid:v.patronUid,trabajadorUid:S.user.uid,nombreCorto:S.perfil.nombreCorto,oficio:S.perfil.oficio,creado:F.serverTimestamp()});
-  await F.updateDoc(D('vacantes',v.id),{jalos:F.increment(1)});
+  // Todo junto o nada: el Jalo, la cuenta de la vacante y la del patrón (con el tercero empiezan sus 30 días).
+  await F.runTransaction(db,async tx=>{
+   const rp=D('patrones',v.patronUid),rv=D('vacantes',v.id);
+   const rt=D('tratos',S.user.uid+'_'+v.patronUid);
+   const [p,va,tr]=[await tx.get(rp),await tx.get(rv),await tx.get(rt)];
+   if(!p.exists()||!va.exists()||va.data().estado!=='abierta'||vencida(va.data())){const e=new Error('cerrada');e.msg='Esta vacante ya se cerró. Busca otra en el mapa.';throw e}
+   const contar=await sumarTope(tx,'jalos',v.id+'_'+S.user.uid,TOPE_JALOS,`Ya dijiste Jalo ${TOPE_JALOS} veces hoy.`);
+   const n=(p.data().interesados||0)+1,cambio={interesados:n,ultimoJalo:v.id};
+   if(n>=3&&!p.data().pruebaInicio)cambio.pruebaInicio=F.serverTimestamp();
+   tx.set(D('jalos',v.id+'_'+S.user.uid),{vacanteId:v.id,patronUid:v.patronUid,trabajadorUid:S.user.uid,nombreCorto:S.perfil.nombreCorto,oficio:S.perfil.oficio,creado:F.serverTimestamp()});
+   tx.update(rv,{jalos:va.data().jalos+1});
+   tx.update(rp,cambio);contar();
+   if(!tr.exists())tx.set(rt,{trabajadorUid:S.user.uid,patronUid:v.patronUid,vacanteId:v.id,creado:F.serverTimestamp()});
+  });
   v.jalos=(v.jalos||0)+1;S.misJalos=(S.misJalos||[]).concat([v.id]);
  })}
 async function verContactoPatron(uid){await trabajo(async()=>{const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()})}
 
 function planes(){const t=S.rol==='trabajador';
- if(TIENDA)return `<div class="body"><div class="card"><strong>Tu plan:</strong> ${planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':(S.rol==='patron'&&pruebaPatron())?'Prueba gratis de 30 días':'Básico'}</div></div>`;
+ if(TIENDA)return `<div class="body"><div class="card"><strong>Tu plan:</strong> ${textoPlan('Básico')}</div></div>`;
  const fila=(n,p,d,dest,plan,monto)=>`<div class="card" style="display:flex;flex-direction:column;gap:6px;${dest?'border:2px solid #C2410C':''}"><div style="display:flex;justify-content:space-between;gap:8px"><span class="h" style="font-size:18px">${n}</span><span style="font-weight:700;color:#C2410C;white-space:nowrap">${p}</span></div><span class="muted" style="font-size:14px;line-height:1.45">${d}</span>${pagoAuto()&&S.user&&plan?`<button type="button" class="btn${dest?'':' out'}" style="min-height:48px;margin-top:4px" ${click(()=>pagar(plan))} ${S.busy?'disabled':''}>${S.busy?'Abriendo Mercado Pago…':'Pagar $'+monto}</button>`:''}</div>`;
- const pc=precioContratista();
  return `<div class="body" style="gap:10px">
-  ${S.user?`<div class="card" style="background:${puedeContactar()?'#F0FDF4':'#FFFBF5'}"><strong>Tu plan:</strong> ${planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':(S.rol==='patron'&&pruebaPatron())?'Prueba gratis de 30 días':'Sin plan'}</div>`:''}
+  ${S.user?`<div class="card" style="background:${puedeContactar()||planVigente()||(t&&fundadorVigente())||pruebaPorEmpezar()?'#F0FDF4':'#FFFBF5'}"><strong>Tu plan:</strong> ${textoPlan('Sin plan')}</div>`:''}
   ${t||!S.rol?fila('Trabajador Verificado','$49 al mes','Dile Jalo a todas las obras y recibe avisos primero. Fundadores: gratis hasta el 30 de abril de 2027.',t,fundadorVigente()?'':'trabajador',49):''}
-  ${!t?fila('Contratista',`$${pc} al mes`,`Contacto directo con todos los verificados y vacantes ilimitadas. 30 días gratis desde tu primera vacante.${pc<299?' Precio de fundador si pagas antes del 31 de marzo; después $299.':''}`,S.rol==='patron','contratista',pc)+fila('Constructora','$799 al mes','Para empresas con varias obras a la vez.',false,'constructora',799)+fila('Particular','$149 por vacante','Para arreglar tu casa o local. La primera vacante es gratis. Cada pago cubre 30 días.',false,'particular',149):''}
-  ${pagoAuto()?(S.user?'':`<button type="button" class="btn" ${click(()=>go('entrar'))}>Entra para pagar</button>`):`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar un plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${WA_ICO}Activar un plan por WhatsApp</a>`}
+  ${!t?`<div class="card" style="display:flex;flex-direction:column;gap:14px"><span class="h" style="font-size:20px">${enPrueba()?'Cuando terminen tus 30 días gratis':'¿Cuánta gente ocupas?'}</span>${ofertas()}</div>`:''}
+  ${!t?'':pagoAuto()?'':`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar un plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${WA_ICO}Activar un plan por WhatsApp</a>`}
   ${pagoAuto()&&S.admin?`<button type="button" class="tog" style="text-align:center" ${click(()=>pagar('prueba'))}>Probar un cobro real de $10 (solo administrador)</button>`:''}
   ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
-  <span class="muted" style="font-size:12px;text-align:center">${pagoAuto()?'Pagas con Mercado Pago: tarjeta, OXXO o transferencia. Tu plan se activa solo al confirmarse el pago.':'Pago en OXXO, transferencia o tarjeta.'}</span></div>`}
+  ${t?`<span class="muted" style="font-size:12px;text-align:center">${pagoAuto()?'Pagas con Mercado Pago: tarjeta, OXXO o transferencia. Tu plan se activa solo al confirmarse el pago.':'Pago en OXXO, transferencia o tarjeta.'}</span>`:''}</div>`}
 
 function cuenta(){if(!S.user)return entrarV();const c=S.contacto||{};
  return `<div class="body" style="gap:12px">
@@ -525,7 +630,7 @@ function cuenta(){if(!S.user)return entrarV();const c=S.contacto||{};
    ${planVigente()?`<div style="margin-top:8px;font-size:14px">Plan activo hasta el ${S.plan.hasta.toDate().toLocaleDateString('es-MX')}</div>`:''}</div>
   ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
   ${S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>Editar mi perfil de trabajador</button>`:''}
-  ${(S.perfil&&!S.perfil.ine)||(ineAuto()&&S.patron&&!S.patron.ine&&!S.perfil)?ineBtn(c.nombre||''):''}
+  ${(S.perfil&&!S.perfil.ine)||(S.patron&&!S.patron.ine)?ineBtn(c.nombre||''):''}
   ${S.patron?`<button type="button" class="tog" ${click(()=>go('regPatron'))}>Editar datos de mi empresa</button>`:''}
   ${!S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>También busco jale: crear perfil de trabajador</button>`:''}
   ${!S.patron?`<button type="button" class="tog" ${click(()=>go('regPatron'))}>También ocupo gente: registrar mi empresa</button>`:''}
@@ -538,7 +643,7 @@ function cuenta(){if(!S.user)return entrarV();const c=S.contacto||{};
 function admin(){if(!S.admin)return '<div class="body"><p>Solo para administradores.</p></div>';const a=S.adminData;if(!a)return '<div class="body"><p class="muted">Cargando…</p></div>';
  const fila=(x,col)=>`<div class="card" style="display:flex;flex-direction:column;gap:8px"><div style="font-weight:700">${esc(x.nombreCorto)} · ${esc(col==='perfiles'?(x.oficios||[]).join(', '):x.tipo)}</div><div class="muted" style="font-size:13px">${esc(x.muni)} · ${hace(x.creado)}</div>
   <button type="button" class="tog" ${click(()=>adminContacto(x.id))}>${S.contactoVisto[x.id]?esc(S.contactoVisto[x.id].nombre+' · '+S.contactoVisto[x.id].whatsapp):'Ver nombre completo y WhatsApp'}</button>
-  <div class="grid2"><button type="button" class="btn green" style="min-height:44px;font-size:14px" ${click(()=>adminIne(col,x.id))}>INE verificada</button><button type="button" class="btn out" style="min-height:44px;font-size:14px" ${click(()=>adminPlan(x.id,30))}>Activar plan 30 días</button></div></div>`;
+  <div class="grid2"><button type="button" class="btn green" style="min-height:44px;font-size:14px" ${click(()=>adminIne(col,x.id))}>INE verificada</button><button type="button" class="btn out" style="min-height:44px;font-size:14px" ${click(()=>adminPlan(x.id,30,col==='perfiles'?'trabajador':'contratista'))}>Activar plan 30 días</button></div></div>`;
  return `<div class="body" style="gap:12px"><div class="card"><strong>${a.verif}</strong> trabajadores con INE verificada.</div>
   ${a.rep?`<span class="lbl">Reportes (${a.rep.length})</span>${a.rep.map(x=>`<div class="card" style="display:flex;flex-direction:column;gap:8px"><div style="font-weight:700">${esc(x.motivo)}</div><div class="muted" style="font-size:14px">${x.tipo==='perfil'?'Perfil':'Vacante'}: ${esc(x.titulo)}</div>${x.texto?`<div style="font-size:14px">${esc(x.texto)}</div>`:''}
    <div class="grid2"><button type="button" class="btn" style="min-height:44px;font-size:14px;background:#B91C1C" ${click(()=>cerrarReporte(x.id,true))}>Quitar de la app</button><button type="button" class="btn out" style="min-height:44px;font-size:14px" ${click(()=>cerrarReporte(x.id,false))}>Está bien, dejar</button></div></div>`).join('')||'<span class="muted">Ninguno</span>'}`:''}
@@ -548,7 +653,7 @@ function admin(){if(!S.admin)return '<div class="body"><p>Solo para administrado
 async function cerrarReporte(id,quitar){await trabajo(async()=>{await llamar('/reportes/cerrar',{id,quitar});S.adminData=null;S.perfiles=S.vacantes=null;toast(quitar?'Listo: ya no sale en la app':'Reporte cerrado');cargar('admin')})}
 async function adminContacto(uid){await trabajo(async()=>{const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()})}
 async function adminIne(col,uid){await trabajo(async()=>{await F.updateDoc(D(col,uid),{ine:true});S.adminData=null;S.perfiles=null;toast('Listo: INE verificada');cargar('admin')})}
-async function adminPlan(uid,dias){await trabajo(async()=>{await F.setDoc(D('planes',uid),{activo:true,hasta:new Date(Date.now()+dias*864e5),activadoPor:S.user.uid,act:F.serverTimestamp()});toast(`Plan activo por ${dias} días`)})}
+async function adminPlan(uid,dias,plan){await trabajo(async()=>{await F.setDoc(D('planes',uid),{activo:true,plan,hasta:new Date(Date.now()+dias*864e5),activadoPor:S.user.uid,act:F.serverTimestamp()});toast(`Plan activo por ${dias} días`)})}
 
 const VIEWS={inicio,entrar:entrarV,quien,regTrabajador,regPatron,listoTrabajador,mapa,buscar,perfil,vacante,vacantePublicada,misVacantes,planes,cuenta,borrar,admin};
 const NAV_T=[['mapa','Jale'],['planes','Planes'],['cuenta','Cuenta']];

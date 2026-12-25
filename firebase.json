@@ -1,5 +1,5 @@
 {
   "firestore": {"rules": "firestore.rules", "indexes": "firestore.indexes.json"},
-  "hosting": {"public": ".", "ignore": ["firebase.json", "firestore.*", "**/.*", "README.md", "test/**"]},
+  "hosting": {"public": ".", "ignore": ["firebase.json", "firestore.*", "**/.*", "README.md", "test/**", "vista-previa/**"]},
   "emulators": {"auth": {"port": 9099}, "firestore": {"port": 8080}, "ui": {"enabled": false}, "singleProjectMode": true}
 }

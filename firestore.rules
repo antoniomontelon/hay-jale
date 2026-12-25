@@ -12,16 +12,44 @@ service cloud.firestore {
     function esPatron(uid) { return exists(/databases/$(database)/documents/patrones/$(uid)); }
     // Trabajadores fundadores: gratis hasta el 30 de abril de 2027 (fin del día en Colima).
     function fundadorGratis() { return request.time < timestamp.date(2027, 5, 1) + duration.value(6, 'h'); }
-    // Patrones: 30 días gratis desde su primera vacante.
-    function pruebaPatron(uid) {
-      let p = get(/databases/$(database)/documents/patrones/$(uid)).data;
-      return p.get('primeraVacante', null) != null && request.time < p.primeraVacante + duration.value(30, 'd');
+    // El plan de $49 (trabajador) solo sirve para decir Jalo; no abre los WhatsApp de otros trabajadores ni deja publicar.
+    function planPatron(uid) {
+      return planActivo(uid) && get(/databases/$(database)/documents/planes/$(uid)).data.get('plan', '') != 'trabajador';
     }
-    function puedeContactar() {
-      return signed() && (isAdmin() || planActivo(me())
-        || (esTrabajador(me()) && fundadorGratis())
-        || (esPatron(me()) && pruebaPatron(me())));
+    function patronDoc(uid) { return /databases/$(database)/documents/patrones/$(uid); }
+    // Los 30 días gratis corren desde pruebaInicio: al abrir su primer WhatsApp o al juntar 3 Jalos, lo que pase primero.
+    function pruebaVigente(uid) {
+      let ini = get(patronDoc(uid)).data.get('pruebaInicio', null);
+      return ini != null && request.time < ini + duration.value(30, 'd');
     }
+    function pruebaSinEmpezar(uid) { return get(patronDoc(uid)).data.get('pruebaInicio', null) == null; }
+    // Publicar: con plan de patrón, con prueba vigente o antes de que empiece la prueba.
+    function puedePublicar(uid) { return patronVerificado(uid) && (planPatron(uid) || pruebaSinEmpezar(uid) || pruebaVigente(uid)); }
+    // Sin INE, abrir otra cuenta de Google daría otros 30 días gratis.
+    function patronVerificado(uid) { return get(patronDoc(uid)).data.ine == true; }
+    // Un teléfono en un texto público salta el Jalo y el plan: no se aceptan 9 o más números seguidos o apenas separados.
+    function sinTel(t) { return !t.matches('(?s).*([0-9][ .()+_-]{0,3}){9,}.*'); }
+    // WhatsApp: el patrón ve a quien le dijo Jalo y a quien abrió dentro de su tope diario (`vistas`).
+    // El trabajador solo ve al patrón al que ya le dijo Jalo (`tratos`), nunca a otros trabajadores.
+    function puedeVerContacto(uid) {
+      return exists(ruta('tratos', me() + '_' + uid))
+        || (esPatron(me()) && patronVerificado(me()) && (planPatron(me()) || pruebaVigente(me()))
+          && (exists(ruta('tratos', uid + '_' + me())) || exists(ruta('vistas', me() + '_' + uid))))
+        || isAdmin();
+    }
+    function ruta(col, id) { return /databases/$(database)/documents/$(col)/$(id); }
+    // Topes por día: el contador sube de uno en uno y se reinicia 24 horas después del primero.
+    function topeSube(antes, d) {
+      return d.total == (antes == null ? 0 : antes.total) + 1 && (antes != null && request.time < antes.desde + duration.value(24, 'h')
+        ? d.n == antes.n + 1 && d.desde == antes.desde
+        : d.n == 1 && d.desde == request.time);
+    }
+    // En esta misma operación se contó justo este movimiento, y no pasa del máximo.
+    function topeContado(tipo, movimiento, maximo) {
+      let d = getAfter(ruta('topes', me() + '_' + tipo)).data;
+      return d.ultimo == movimiento && d.n <= maximo && d.act == request.time;
+    }
+    function totalContado(tipo) { return getAfter(ruta('topes', me() + '_' + tipo)).data.total; }
     function soloCambia(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
 
     match /admins/{uid} { allow read: if signed() && me() == uid; }
@@ -29,24 +57,64 @@ service cloud.firestore {
     // Perfil público del trabajador: sin nombre completo ni teléfono.
     match /perfiles/{uid} {
       allow read: if true;
-      allow create: if signed() && me() == uid && request.resource.data.ine == false;
-      allow update: if (signed() && me() == uid && request.resource.data.ine == resource.data.ine) || isAdmin();
+      allow create: if signed() && me() == uid && request.resource.data.ine == false && perfilLimpio();
+      // Con INE verificada, el nombre público ya no se cambia: lo pone el servidor como viene en la INE.
+      allow update: if (signed() && me() == uid && request.resource.data.ine == resource.data.ine && perfilLimpio()
+          && (resource.data.ine != true || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['nombreCorto', 'iniciales'])))
+        || isAdmin();
       allow delete: if signed() && me() == uid || isAdmin();
+    }
+    function perfilLimpio() {
+      let d = request.resource.data;
+      return sinTel(d.get('nombreCorto', '') + ' | ' + d.get('precio', '') + ' | ' + d.get('disp', '') + ' | ' + d.get('muni', '') + ' | ' + d.get('oficio', ''))
+        && sinTel(d.get('oficios', []).join(' | '));
     }
     // Datos públicos del patrón.
     match /patrones/{uid} {
       allow read: if true;
       allow create: if signed() && me() == uid && request.resource.data.ine == false
-        && request.resource.data.get('primeraVacante', null) == null;
-      allow update: if isAdmin() || (signed() && me() == uid && request.resource.data.ine == resource.data.ine
-        && (request.resource.data.get('primeraVacante', null) == resource.data.get('primeraVacante', null)
-            || (resource.data.get('primeraVacante', null) == null && request.resource.data.primeraVacante == request.time)));
-      allow delete: if signed() && me() == uid || isAdmin();
+        && !request.resource.data.keys().hasAny(['primeraVacante', 'pruebaInicio', 'interesados'])
+        && sinTel(request.resource.data.get('nombreCorto', '') + ' | ' + request.resource.data.get('tipo', ''));
+      allow update: if (signed() && me() == uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ine', 'interesados', 'creado'])
+          && sinTel(request.resource.data.get('nombreCorto', '') + ' | ' + request.resource.data.get('tipo', ''))
+          && unaVez('primeraVacante')
+          && unaVez('pruebaInicio')
+          && (request.resource.data.get('pruebaInicio', null) == null || request.resource.data.get('primeraVacante', null) != null))
+        || (signed() && me() != uid && sumaInteresado(uid))
+        || isAdmin();
+      // El dueño no borra este documento: si pudiera, volvería a empezar sus 30 días. Borrar la cuenta lo hace el servidor.
+      allow delete: if isAdmin();
+    }
+    // Un campo de fecha que se pone una sola vez, con la hora del servidor.
+    function unaVez(campo) {
+      return request.resource.data.get(campo, null) == resource.data.get(campo, null)
+        || (resource.data.get(campo, null) == null && request.resource.data[campo] == request.time);
+    }
+    // Al decir Jalo se suma 1 a los interesados del patrón; con el tercero empiezan sus 30 días.
+    function sumaInteresado(uid) {
+      let antes = resource.data;
+      let nuevo = request.resource.data;
+      let v = nuevo.get('ultimoJalo', '');
+      return soloCambia(['interesados', 'pruebaInicio', 'ultimoJalo'])
+        && nuevo.interesados == antes.get('interesados', 0) + 1
+        && jaloNuevo(v)
+        && getAfter(ruta('jalos', v + '_' + me())).data.patronUid == uid
+        && (nuevo.interesados < 3 || antes.get('pruebaInicio', null) != null
+          ? nuevo.get('pruebaInicio', null) == antes.get('pruebaInicio', null)
+          : nuevo.pruebaInicio == request.time);
+    }
+    // En esta misma operación se crea el Jalo de quien escribe para la vacante v.
+    function jaloNuevo(v) {
+      let j = /databases/$(database)/documents/jalos/$(v + '_' + me());
+      return !exists(j) && existsAfter(j);
     }
     // Nombre completo y WhatsApp: solo el dueño, el administrador o quien tiene plan o prueba vigente.
     match /contactos/{uid} {
-      allow read: if signed() && (me() == uid || puedeContactar());
-      allow write: if signed() && me() == uid;
+      allow get: if signed() && (me() == uid || puedeVerContacto(uid)); // de uno en uno, nunca en lista
+      // nombreIne lo escribe solo el servidor.
+      allow create: if signed() && me() == uid && !('nombreIne' in request.resource.data);
+      allow update: if signed() && me() == uid && request.resource.data.get('nombreIne', null) == resource.data.get('nombreIne', null);
     }
     match /planes/{uid} {
       allow read: if signed() && (me() == uid || isAdmin());
@@ -55,21 +123,90 @@ service cloud.firestore {
     match /vacantes/{id} {
       allow read: if true;
       allow create: if signed() && esPatron(me()) && request.resource.data.patronUid == me()
-        && request.resource.data.jalos == 0 && request.resource.data.estado == 'abierta';
-      allow update: if (signed() && resource.data.patronUid == me() && request.resource.data.patronUid == me()
-          && request.resource.data.jalos == resource.data.jalos)
-        || (signed() && esTrabajador(me()) && soloCambia(['jalos']) && request.resource.data.jalos == resource.data.jalos + 1)
+        && request.resource.data.jalos == 0 && request.resource.data.estado == 'abierta'
+        && request.resource.data.creada == request.time
+        && sinTel(request.resource.data.get('detalles', '') + ' | ' + request.resource.data.get('pago', '') + ' | ' + request.resource.data.get('nombreCorto', '')
+          + ' | ' + request.resource.data.get('oficio', '') + ' | ' + request.resource.data.get('muni', '') + ' | ' + request.resource.data.get('tipo', ''))
+        && (request.resource.data.get('destacada', false) == false || planEs(me(), 'constructora'))
+        && ((puedePublicar(me()) && (planEs(me(), 'constructora') || cupoTomado(id))) || isAdmin());
+      // El dueño solo puede cerrarla; si pudiera cambiarla o reabrirla, publicaría sin plan.
+      allow update: if (signed() && resource.data.patronUid == me() && soloCambia(['estado']) && request.resource.data.estado == 'cerrada')
+        || (signed() && soloCambia(['jalos']) && request.resource.data.jalos == resource.data.jalos + 1 && jaloNuevo(id))
         || isAdmin();
       allow delete: if signed() && resource.data.patronUid == me() || isAdmin();
+    }
+    // Límites por plan. Cada vacante ocupa un cupo, menos las del plan Ilimitado (`constructora`), que no tiene límite.
+    // Contratista (y su prueba gratis): 3 abiertas a la vez. Particular: 1 gratis en su prueba y 1 por cada pago.
+    function planEs(uid, nombre) {
+      return planActivo(uid) && get(ruta('planes', uid)).data.get('plan', '') == nombre;
+    }
+    function esParticular(uid) { return get(patronDoc(uid)).data.get('tipo', '').matches('Particular.*'); }
+    function enPrueba(uid) { return pruebaSinEmpezar(uid) || pruebaVigente(uid); }
+    function cupoTomado(vid) {
+      let c = request.resource.data.get('cupo', '');
+      return c != '' && getAfter(ruta('cupos', c)).data.vacante == vid && getAfter(ruta('cupos', c)).data.uid == me();
+    }
+    function cupoPermitido(id) {
+      return id in [me() + '_abierta_1', me() + '_abierta_2', me() + '_abierta_3']
+          ? ((planPatron(me()) && !planEs(me(), 'particular')) || (enPrueba(me()) && !esParticular(me())))
+        : id == me() + '_gratis' ? enPrueba(me())
+        : planEs(me(), 'particular') && id == me() + '_pago_' + get(ruta('planes', me())).data.get('pago', '');
+    }
+    // Un cupo de los 3 se libera al cerrar, borrar o vencer su vacante. El gratis y los pagados se usan una sola vez.
+    function cupoLibre(vid) {
+      return !exists(ruta('vacantes', vid)) || get(ruta('vacantes', vid)).data.estado != 'abierta'
+        || request.time >= get(ruta('vacantes', vid)).data.creada + duration.value(30, 'd');
+    }
+    match /cupos/{id} {
+      allow get: if signed() && id.split('_')[0] == me();
+      allow create, update: if signed() && request.resource.data.uid == me()
+        && !exists(ruta('vacantes', request.resource.data.vacante))
+        && getAfter(ruta('vacantes', request.resource.data.vacante)).data.cupo == id
+        && (resource == null || (id.split('_')[1] == 'abierta' && cupoLibre(resource.data.vacante)))
+        && cupoPermitido(id);
     }
     // "Jalo": id = vacanteId_trabajadorUid, para que nadie diga Jalo dos veces.
     match /jalos/{id} {
       allow read: if signed() && (resource.data.trabajadorUid == me() || resource.data.patronUid == me() || isAdmin());
-      allow create: if signed() && request.resource.data.trabajadorUid == me() && esTrabajador(me())
+      allow create: if signed() && request.resource.data.trabajadorUid == me() && request.resource.data.patronUid != me()
+        && get(ruta('perfiles', me())).data.ine == true // solo con INE verificada
+        && request.resource.data.nombreCorto == get(ruta('perfiles', me())).data.nombreCorto
         && id == request.resource.data.vacanteId + '_' + me()
-        && get(/databases/$(database)/documents/vacantes/$(request.resource.data.vacanteId)).data.patronUid == request.resource.data.patronUid
+        && jaloValido(request.resource.data.vacanteId, request.resource.data.patronUid)
+        && topeContado('jalos', id, 5)
+        && existsAfter(ruta('tratos', me() + '_' + request.resource.data.patronUid))
         && (fundadorGratis() || planActivo(me()));
-      allow delete: if signed() && resource.data.trabajadorUid == me();
+      allow delete: if isAdmin();
+    }
+    // Trato: este trabajador ya le dijo Jalo a este patrón. Id = trabajador_patrón.
+    match /tratos/{id} {
+      allow get: if signed() && me() in id.split('_');
+      allow create: if signed() && request.resource.data.trabajadorUid == me()
+        && id == me() + '_' + request.resource.data.patronUid
+        && jaloNuevo(request.resource.data.vacanteId)
+        && getAfter(ruta('jalos', request.resource.data.vacanteId + '_' + me())).data.patronUid == request.resource.data.patronUid;
+    }
+    // Vista: el patrón abrió el WhatsApp de este trabajador. Id = patrón_trabajador. En la prueba: 10 al día y 50 en total. Con plan, al día: Una vacante 10, Contratista 20, Ilimitado 50.
+    match /vistas/{id} {
+      allow get: if signed() && id.split('_')[0] == me();
+      allow create: if signed() && request.resource.data.patronUid == me()
+        && id == me() + '_' + request.resource.data.trabajadorUid
+        && esTrabajador(request.resource.data.trabajadorUid)
+        && esPatron(me()) && patronVerificado(me())
+        && (planPatron(me()) ? topeContado('vistas', id, planEs(me(), 'constructora') ? 50 : planEs(me(), 'particular') ? 10 : 20) : pruebaVigente(me()) && topeContado('vistas', id, 10) && totalContado('vistas') <= 50);
+    }
+    match /topes/{id} {
+      allow get: if signed() && id in [me() + '_jalos', me() + '_vistas'];
+      allow create: if signed() && id in [me() + '_jalos', me() + '_vistas'] && request.resource.data.act == request.time && topeSube(null, request.resource.data);
+      allow update: if signed() && id in [me() + '_jalos', me() + '_vistas'] && request.resource.data.act == request.time && topeSube(resource.data, request.resource.data);
+    }
+    // La vacante sigue abierta, tiene menos de 30 días, y el Jalo se cuenta en la vacante y en el patrón.
+    function jaloValido(vid, puid) {
+      let v = get(ruta('vacantes', vid)).data;
+      return v.patronUid == puid && v.estado == 'abierta' && request.time < v.creada + duration.value(30, 'd')
+        && getAfter(ruta('vacantes', vid)).data.jalos == v.jalos + 1
+        && getAfter(patronDoc(puid)).data.interesados == get(patronDoc(puid)).data.get('interesados', 0) + 1
+        && getAfter(patronDoc(puid)).data.ultimoJalo == vid;
     }
   }
 }
