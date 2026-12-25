@@ -12,6 +12,7 @@ Versión de prueba con datos de ejemplo. Abre `index.html` en el navegador o vis
   un patrón con plan o con sus 30 días de prueba, y los trabajadores fundadores hasta el 30 de abril de 2027 (solo el del patrón al que ya le dijeron Jalo).
   Para publicar y para decir Jalo se necesita INE verificada. Topes: 5 Jalos al día; 10 contactos nuevos al día y 50 en total en la prueba; 20 al día con plan.
   Los textos públicos no aceptan teléfonos.
+  Límites de vacantes (`cupos`): particular 1 gratis y 1 por pago; contratista 3 abiertas a la vez; constructora sin límite y primero en la lista.
   Los 30 días empiezan cuando el patrón abre su primer WhatsApp o junta 3 Jalos. Al terminar, necesita plan para publicar. Cada vacante dura 30 días.
 - Administradores: se crea a mano en la consola un documento `admins/{uid}`.
 - La INE se revisa a mano por WhatsApp; no se guarda la foto en la app (plan gratis Spark, sin Storage).
@@ -38,3 +39,8 @@ Mientras el servidor publicado no diga `cuentas: true`, la app manda esas dos co
 - `app/?tienda=android` y `app/?tienda=ios`: versión sin precios ni botones de pago, porque las tiendas no permiten mandar a pagar por fuera.
 - `app/privacidad.html`: aviso de privacidad y reglas. `app/privacidad.html#borrar` es el enlace para borrar cuenta que pide Google Play.
 - `app/manifest.json` y `app/sw.js`: la app se instala en el celular y abre sin internet.
+
+## Vista previa
+
+`python3 vista-previa/armar.py salida.html` arma la app con datos de ejemplo y con Firebase, Didit y Mercado Pago simulados, para probar cambios sin tocar la app en línea.
+No prueba las reglas de seguridad.

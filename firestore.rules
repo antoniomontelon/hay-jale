@@ -127,12 +127,43 @@ service cloud.firestore {
         && request.resource.data.creada == request.time
         && sinTel(request.resource.data.get('detalles', '') + ' | ' + request.resource.data.get('pago', '') + ' | ' + request.resource.data.get('nombreCorto', '')
           + ' | ' + request.resource.data.get('oficio', '') + ' | ' + request.resource.data.get('muni', '') + ' | ' + request.resource.data.get('tipo', ''))
-        && (puedePublicar(me()) || isAdmin());
+        && (request.resource.data.get('destacada', false) == false || planEs(me(), 'constructora'))
+        && ((puedePublicar(me()) && (planEs(me(), 'constructora') || cupoTomado(id))) || isAdmin());
       // El dueño solo puede cerrarla; si pudiera cambiarla o reabrirla, publicaría sin plan.
       allow update: if (signed() && resource.data.patronUid == me() && soloCambia(['estado']) && request.resource.data.estado == 'cerrada')
         || (signed() && soloCambia(['jalos']) && request.resource.data.jalos == resource.data.jalos + 1 && jaloNuevo(id))
         || isAdmin();
       allow delete: if signed() && resource.data.patronUid == me() || isAdmin();
+    }
+    // Límites por plan. Cada vacante ocupa un cupo, menos las del plan constructora, que no tiene límite.
+    // Contratista (y su prueba gratis): 3 abiertas a la vez. Particular: 1 gratis en su prueba y 1 por cada pago.
+    function planEs(uid, nombre) {
+      return planActivo(uid) && get(ruta('planes', uid)).data.get('plan', '') == nombre;
+    }
+    function esParticular(uid) { return get(patronDoc(uid)).data.get('tipo', '').matches('Particular.*'); }
+    function enPrueba(uid) { return pruebaSinEmpezar(uid) || pruebaVigente(uid); }
+    function cupoTomado(vid) {
+      let c = request.resource.data.get('cupo', '');
+      return c != '' && getAfter(ruta('cupos', c)).data.vacante == vid && getAfter(ruta('cupos', c)).data.uid == me();
+    }
+    function cupoPermitido(id) {
+      return id in [me() + '_abierta_1', me() + '_abierta_2', me() + '_abierta_3']
+          ? ((planPatron(me()) && !planEs(me(), 'particular')) || (enPrueba(me()) && !esParticular(me())))
+        : id == me() + '_gratis' ? enPrueba(me())
+        : planEs(me(), 'particular') && id == me() + '_pago_' + get(ruta('planes', me())).data.get('pago', '');
+    }
+    // Un cupo de los 3 se libera al cerrar, borrar o vencer su vacante. El gratis y los pagados se usan una sola vez.
+    function cupoLibre(vid) {
+      return !exists(ruta('vacantes', vid)) || get(ruta('vacantes', vid)).data.estado != 'abierta'
+        || request.time >= get(ruta('vacantes', vid)).data.creada + duration.value(30, 'd');
+    }
+    match /cupos/{id} {
+      allow get: if signed() && id.split('_')[0] == me();
+      allow create, update: if signed() && request.resource.data.uid == me()
+        && !exists(ruta('vacantes', request.resource.data.vacante))
+        && getAfter(ruta('vacantes', request.resource.data.vacante)).data.cupo == id
+        && (resource == null || (id.split('_')[1] == 'abierta' && cupoLibre(resource.data.vacante)))
+        && cupoPermitido(id);
     }
     // "Jalo": id = vacanteId_trabajadorUid, para que nadie diga Jalo dos veces.
     match /jalos/{id} {

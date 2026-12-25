@@ -166,6 +166,22 @@ const puedeContactar=()=>S.admin||planPatron()||pruebaPatron();
 const puedeEmpezarPrueba=()=>pruebaPorEmpezar()&&!!S.patron.primeraVacante;
 const vencida=v=>{const c=v.creada||v.creado;return !!(c&&c.toDate)&&Date.now()>c.toDate().getTime()+DIAS30};
 const textoPlan=(sin)=>{const t=S.rol==='trabajador';return planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':S.rol!=='patron'?sin:pruebaPatron()?'Prueba gratis hasta el '+new Date(pruebaInicio()+DIAS30).toLocaleDateString('es-MX'):pruebaPorEmpezar()?'Tus 30 días gratis todavía no empiezan':sin};
+// Límites de vacantes: los mismos cupos que revisan las reglas.
+const planEs=n=>planVigente()&&S.plan.plan===n;
+const esParticular=()=>!!S.patron&&String(S.patron.tipo||'').startsWith('Particular');
+const enPrueba=()=>pruebaPorEmpezar()||pruebaPatron();
+function cuposPosibles(){const u=S.user.uid;
+ if(S.admin||planEs('constructora'))return null; // sin límite
+ const l=[];
+ if((planPatron()&&!planEs('particular'))||(enPrueba()&&!esParticular()))l.push(u+'_abierta_1',u+'_abierta_2',u+'_abierta_3');
+ if(enPrueba()&&esParticular())l.push(u+'_gratis');
+ if(planEs('particular')&&S.plan.pago)l.push(u+'_pago_'+S.plan.pago);
+ return l}
+async function elegirCupo(tx,l){
+ for(const id of l){const c=await tx.get(D('cupos',id));if(!c.exists())return id;
+  if(!id.includes('_abierta_'))continue;
+  const v=await tx.get(D('vacantes',c.data().vacante));if(!v.exists()||v.data().estado!=='abierta'||vencida(v.data()))return id}
+ const e=new Error('cupo');e.msg=l.some(x=>x.includes('_abierta_'))?'Ya tienes 3 vacantes abiertas. Cierra una en Mis vacantes'+(TIENDA?'.':' o cambia al plan Constructora, que no tiene límite.'):'Ya usaste tu vacante.'+(TIENDA?'':' Para publicar otra, haz un pago de Particular o activa el plan Contratista.');throw e}
 // Topes por día, contados en la base de datos: 24 horas desde el primero.
 const TOPE_JALOS=5,topeVistas=()=>planPatron()?20:10,TOPE_PRUEBA=50;
 // Igual que en las reglas: un teléfono en un texto público no se acepta.
@@ -220,7 +236,7 @@ function quiero(rol){S.quiere=rol;if(!S.user){go('entrar');return}S.hist=[];go(s
 // ---------- Carga de datos por pantalla ----------
 async function cargar(sc){try{
  if(sc==='buscar'&&!S.perfiles){const r=await F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)));S.perfiles=r.docs.map(d=>({id:d.id,...d.data()})).filter(w=>!OCULTOS.has(w.id));render()}
- if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.limit(300)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()})).filter(v=>!OCULTOS.has(v.patronUid)&&!vencida(v)).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.limit(300)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
+ if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.limit(300)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()})).filter(v=>!OCULTOS.has(v.patronUid)&&!vencida(v)).sort((a,b)=>(b.destacada===true)-(a.destacada===true)||((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.limit(300)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
  if(sc==='misVacantes'&&S.user){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('patronUid','==',S.user.uid),F.limit(200)));S.misVac=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('patronUid','==',S.user.uid),F.limit(500)));S.jalosPatron=j.docs.map(d=>d.data()).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));render()}
  if(sc==='admin'&&S.admin){const [a,b,c]=await Promise.all([F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'patrones'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)))]);
   const rep=LISTO.cuentas?(await llamar('/reportes/lista').catch(()=>({}))).reportes:null;
@@ -474,7 +490,11 @@ async function publicarVacante(){
  await trabajo(async()=>{
   const base=S.pick||MCOORD[v('vm')],j=()=>(Math.random()-.5)*0.004;
   const vac={patronUid:S.user.uid,oficio:v('vo'),n,pago:v('vp')||'A tratar',muni:v('vm'),detalles:v('vd').slice(0,400),lat:base[0]+j(),lng:base[1]+j(),tipo:S.patron.tipo,nombreCorto:S.patron.nombreCorto,estado:'abierta',jalos:0,creada:F.serverTimestamp()};
-  const ref=await F.addDoc(F.collection(db,'vacantes'),vac);
+  const ref=F.doc(F.collection(db,'vacantes')),cupos=cuposPosibles();
+  if(planEs('constructora'))vac.destacada=true;
+  await F.runTransaction(db,async tx=>{
+   if(cupos){vac.cupo=await elegirCupo(tx,cupos);tx.set(D('cupos',vac.cupo),{uid:S.user.uid,vacante:ref.id})}
+   tx.set(ref,vac)});
   if(!S.patron.primeraVacante)await F.updateDoc(D('patrones',S.user.uid),{primeraVacante:F.serverTimestamp()});
   await cargarCuenta(S.user);S.vacantes=null;S.pick=null;
   S.ultimaVac={id:ref.id,...vac};S.hist=['buscar'];S.screen='vacantePublicada';
@@ -506,7 +526,7 @@ function mapList(){const vs=S.vacantes||[];const mio=(S.perfil&&S.perfil.oficios
 function vacCard(v,big){const yo=S.perfil?MCOORD[S.perfil.muni]:null;const d=yo?km(yo,[v.lat,v.lng]).toFixed(0):null;const ya=(S.misJalos||[]).includes(v.id);const c=S.contactoVisto[v.patronUid];
  return `<div class="card" style="display:flex;flex-direction:column;gap:10px;${big?'border:2px solid #C2410C':''}">
   <div style="display:flex;gap:12px;align-items:flex-start"><span class="av" style="width:44px;height:44px;border-radius:12px;background:${big?'#C2410C':'#1C1917'};font-size:14px">${esc(inis(v.nombreCorto||'H J'))}</span>
-   <span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:700;font-size:16px">${v.n>1?v.n+' × ':''}${esc(v.oficio)}</span><span style="font-size:14px">${esc(c?c.nombre:v.nombreCorto)}</span><span class="muted" style="font-size:13px">${esc(v.tipo||'')}</span></span>
+   <span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:700;font-size:16px">${v.n>1?v.n+' × ':''}${esc(v.oficio)}</span><span style="font-size:14px">${esc(c?c.nombre:v.nombreCorto)}</span><span class="muted" style="font-size:13px">${esc(v.tipo||'')}</span>${v.destacada===true?'<span style="font-size:12px;font-weight:700;color:#9A3412">★ Destacada</span>':''}</span>
    <span style="font-weight:700;color:#C2410C;white-space:nowrap;font-size:15px">${esc(v.pago)}</span></div>
   <div class="muted" style="font-size:13px">📍 ${esc(v.muni)}${d?`, a unos ${d} km de ti`:''} · publicada ${hace(v.creada)}</div>
   ${v.detalles?`<div style="font-size:14px;line-height:1.45">${esc(v.detalles)}</div>`:''}
@@ -568,7 +588,7 @@ function planes(){const t=S.rol==='trabajador';
  return `<div class="body" style="gap:10px">
   ${S.user?`<div class="card" style="background:${puedeContactar()||planVigente()||(t&&fundadorVigente())||pruebaPorEmpezar()?'#F0FDF4':'#FFFBF5'}"><strong>Tu plan:</strong> ${textoPlan('Sin plan')}</div>`:''}
   ${t||!S.rol?fila('Trabajador Verificado','$49 al mes','Dile Jalo a todas las obras y recibe avisos primero. Fundadores: gratis hasta el 30 de abril de 2027.',t,fundadorVigente()?'':'trabajador',49):''}
-  ${!t?fila('Contratista',`$${pc} al mes`,`Contacto directo con todos los verificados y vacantes ilimitadas. 30 días gratis que empiezan cuando te contesten 3 personas o abras el primer WhatsApp.${pc<299?' Precio de fundador si pagas antes del 31 de marzo; después $299.':''}`,S.rol==='patron','contratista',pc)+fila('Constructora','$799 al mes','Para empresas con varias obras a la vez.',false,'constructora',799)+fila('Particular','$149 por vacante','Para arreglar tu casa o local. La primera vacante es gratis. Cada pago cubre 30 días.',false,'particular',149):''}
+  ${!t?fila('Contratista',`$${pc} al mes`,`Hasta 3 vacantes abiertas a la vez y 20 contactos nuevos al día. 30 días gratis que empiezan cuando te contesten 3 personas o abras el primer WhatsApp.${pc<299?' Precio de fundador si pagas antes del 31 de marzo; después $299.':''}`,S.rol==='patron','contratista',pc)+fila('Constructora','$799 al mes','Vacantes sin límite, y salen primero en la lista. Para empresas con varias obras a la vez.',false,'constructora',799)+fila('Particular','$149 por vacante','Para arreglar tu casa o local. La primera vacante es gratis. Cada pago es para 1 vacante de 30 días.',false,'particular',149):''}
   ${pagoAuto()?(S.user?'':`<button type="button" class="btn" ${click(()=>go('entrar'))}>Entra para pagar</button>`):`<a class="btn green" href="${waLink(WHATSAPP_HAYJALE,`Hola, quiero activar un plan de Hay Jale. Mi correo de la cuenta es ${S.user?S.user.email:''}.`)}" target="_blank" rel="noopener">${WA_ICO}Activar un plan por WhatsApp</a>`}
   ${pagoAuto()&&S.admin?`<button type="button" class="tog" style="text-align:center" ${click(()=>pagar('prueba'))}>Probar un cobro real de $10 (solo administrador)</button>`:''}
   ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}

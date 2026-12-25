@@ -301,7 +301,10 @@ async function aplicarOrden(env, ordenId, uidEsperado) {
   const f = cur.ok && cur.data.fields || {};
   const hastaActual = f.hasta && f.hasta.timestampValue ? Date.parse(f.hasta.timestampValue) : 0;
   if (!nuevo) return { estado: 'processed', activo: true, hasta: new Date(hastaActual).toISOString() };
-  const hasta = new Date(Math.max(Date.now(), hastaActual) + dias * DIA);
+  // Si cambia de plan, los días que le quedaban se convierten según su precio, para que no se junten días del plan barato y se usen en el caro.
+  const antes = f.plan && f.plan.stringValue, sobran = Math.max(0, hastaActual - Date.now());
+  const vale = !antes || antes === plan || !planInfo(antes) || !planInfo(plan) ? 1 : Math.min(1, planInfo(antes).precio / planInfo(plan).precio);
+  const hasta = new Date(Date.now() + sobran * vale + dias * DIA);
   const r = await fs(env, 'PATCH', `planes/${uid}`, '', { fields: campos({ activo: true, hasta, plan, pago: String(o.id), act: new Date() }) });
   if (!r.ok) throw new Fallo('No se pudo activar el plan', 500);
   return { estado: 'processed', activo: true, hasta: hasta.toISOString() };
@@ -360,7 +363,7 @@ async function cuentaBorrar(req, env) {
   if (usada) for (const h of await buscar(env, 'ineUnicas', 'uid', u.uid)) {
     if (!(await actualizarSiExiste(env, `ineUnicas/${h.id}`, { uid: '', pruebaUsada: new Date(usada) }))) throw new Fallo('No se pudo borrar. Intenta otra vez.', 502);
   }
-  for (const [col, campo] of [['ineUnicas', 'uid'], ['tratos', 'trabajadorUid'], ['tratos', 'patronUid'], ['vistas', 'patronUid'], ['vistas', 'trabajadorUid']]) {
+  for (const [col, campo] of [['ineUnicas', 'uid'], ['cupos', 'uid'], ['tratos', 'trabajadorUid'], ['tratos', 'patronUid'], ['vistas', 'patronUid'], ['vistas', 'trabajadorUid']]) {
     for (let i = 0; i < 3; i++) {
       const d = await buscar(env, col, campo, u.uid);
       await borrarDocs(env, d.map(x => x.nombre));
