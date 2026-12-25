@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#FAFAF7">
 <meta name="description" content="Hay Jale: oficios y profesionistas de la construcción en Colima, con INE verificada.">
 <title>Hay Jale</title>
-<link rel="manifest" href="../manifest.json">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="icon-apple-180.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <script src="vendor/leaflet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,10 +118,13 @@ const tel=t=>'52'+String(t).replace(/\D/g,'').slice(-10);
 const waLink=(num,msg)=>`https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
 const SRV_BASE=SERVIDOR_URL&&!String(SERVIDOR_URL).includes('PENDIENTE')?String(SERVIDOR_URL).replace(/\/+$/,''):'';
 // El servidor dice qué ya tiene listo; lo que no, sigue por WhatsApp.
-const LISTO={ine:false,inePruebas:false,pagos:false};
+const LISTO={ine:false,inePruebas:false,pagos:false,cuentas:false};
 const SRV=SRV_BASE;
 const ineAuto=()=>!!SRV&&(LISTO.ine||(LISTO.inePruebas&&S.admin)), pagoAuto=()=>!!SRV&&LISTO.pagos;
-if(SRV)fetch(SRV+'/').then(r=>r.json()).then(d=>{LISTO.ine=!!d.ine;LISTO.inePruebas=!!d.inePruebas;LISTO.pagos=!!d.pagos;render()}).catch(()=>{});
+if(SRV)fetch(SRV+'/').then(r=>r.json()).then(d=>{LISTO.ine=!!d.ine;LISTO.inePruebas=!!d.inePruebas;LISTO.pagos=!!d.pagos;LISTO.cuentas=!!d.cuentas;render()}).catch(()=>{});
+// Versión de tienda (?tienda=android o ?tienda=ios): Google y Apple no dejan llevar a la gente a pagar por fuera de su
+// sistema de cobro, así que ahí no se muestran precios ni botones de pago. sessionStorage la recuerda al volver de Didit.
+const TIENDA=(()=>{const t=new URLSearchParams(location.search).get('tienda');try{if(t==='android'||t==='ios')sessionStorage.setItem('hj_tienda',t);return sessionStorage.getItem('hj_tienda')||''}catch(e){return t==='android'||t==='ios'?t:''}})();
 const FIN_PRECIO_FUNDADOR=new Date('2027-04-01T06:00:00Z');
 const precioContratista=()=>Date.now()<FIN_PRECIO_FUNDADOR.getTime()?199:299;
 async function llamar(ruta,body){const t=await auth.currentUser.getIdToken();
@@ -152,7 +155,7 @@ const pruebaPatron=()=>{const p=S.patron&&S.patron.primeraVacante;return p&&p.to
 const puedeContactar=()=>S.admin||planVigente()||(S.rol==='trabajador'&&fundadorVigente())||(S.rol==='patron'&&pruebaPatron());
 let toastT;function toast(t){clearTimeout(toastT);let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;toastT=setTimeout(()=>el.remove(),3500)}
 
-function go(sc){S.hist.push(S.screen);S.screen=sc;S.draft={};S.error='';S.pw=null;render();window.scrollTo(0,0);cargar(sc)}
+function go(sc){S.hist.push(S.screen);S.screen=sc;S.draft={};S.error='';S.pw=null;S.rep=null;render();window.scrollTo(0,0);cargar(sc)}
 function back(){S.screen=S.hist.pop()||'inicio';S.error='';S.pw=null;render();window.scrollTo(0,0);cargar(S.screen)}
 function set(o){Object.assign(S,o);render()}
 async function trabajo(f){if(S.busy)return;set({busy:true,error:''});try{await f()}catch(e){console.error(e);S.error=mensajeError(e)}S.busy=false;render()}
@@ -192,15 +195,16 @@ function quiero(rol){S.quiere=rol;if(!S.user){go('entrar');return}S.hist=[];go(s
 
 // ---------- Carga de datos por pantalla ----------
 async function cargar(sc){try{
- if(sc==='buscar'&&!S.perfiles){const r=await F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)));S.perfiles=r.docs.map(d=>({id:d.id,...d.data()}));render()}
- if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.limit(300)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.limit(300)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
+ if(sc==='buscar'&&!S.perfiles){const r=await F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)));S.perfiles=r.docs.map(d=>({id:d.id,...d.data()})).filter(w=>!OCULTOS.has(w.id));render()}
+ if(sc==='mapa'&&!S.vacantes){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('estado','==','abierta'),F.limit(300)));S.vacantes=r.docs.map(d=>({id:d.id,...d.data()})).filter(v=>!OCULTOS.has(v.patronUid)).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));if(S.user){const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('trabajadorUid','==',S.user.uid),F.limit(300)));S.misJalos=j.docs.map(d=>d.data().vacanteId)}render()}
  if(sc==='misVacantes'&&S.user){const r=await F.getDocs(F.query(F.collection(db,'vacantes'),F.where('patronUid','==',S.user.uid),F.limit(200)));S.misVac=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));const j=await F.getDocs(F.query(F.collection(db,'jalos'),F.where('patronUid','==',S.user.uid),F.limit(500)));S.jalosPatron=j.docs.map(d=>d.data()).sort((a,b)=>((b.creada||b.creado)?.seconds||9e9)-((a.creada||a.creado)?.seconds||9e9));render()}
  if(sc==='admin'&&S.admin){const [a,b,c]=await Promise.all([F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'patrones'),F.where('ine','==',false),F.limit(100))),F.getDocs(F.query(F.collection(db,'perfiles'),F.where('ine','==',true),F.limit(300)))]);
-  S.adminData={trab:a.docs.map(d=>({id:d.id,...d.data()})),pat:b.docs.map(d=>({id:d.id,...d.data()})),verif:c.size};render()}
+  const rep=LISTO.cuentas?(await llamar('/reportes/lista').catch(()=>({}))).reportes:null;
+  S.adminData={rep,trab:a.docs.map(d=>({id:d.id,...d.data()})),pat:b.docs.map(d=>({id:d.id,...d.data()})),verif:c.size};render()}
 }catch(e){console.error(e);S.error=mensajeError(e);render()}}
 
 // ---------- Pantallas ----------
-const TITLES={entrar:'Entrar',quien:'¿Qué buscas?',regTrabajador:'Crea tu perfil',regPatron:'Datos de tu empresa',listoTrabajador:'Perfil creado',mapa:'Jale cerca de ti',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',vacantePublicada:'Vacante publicada',misVacantes:'Mis vacantes',planes:'Planes',cuenta:'Mi cuenta',admin:'Administrador'};
+const TITLES={entrar:'Entrar',quien:'¿Qué buscas?',regTrabajador:'Crea tu perfil',regPatron:'Datos de tu empresa',listoTrabajador:'Perfil creado',mapa:'Jale cerca de ti',buscar:'Buscar gente',perfil:'Perfil',vacante:'Publicar vacante',vacantePublicada:'Vacante publicada',misVacantes:'Mis vacantes',planes:'Planes',cuenta:'Mi cuenta',borrar:'Borrar mi cuenta',admin:'Administrador'};
 
 function inicio(){return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:36px 20px 28px;min-height:100vh">
  <div style="display:flex;flex-direction:column;gap:16px">
@@ -222,7 +226,7 @@ function entrarV(){return `<div class="body" style="gap:16px;padding-top:28px">
  <p class="muted" style="margin:0;font-size:15px;line-height:1.5;text-align:center">Es la misma de tu correo Gmail o de la Play Store. No publicamos tu correo.</p>
  <button type="button" class="btn dark" ${S.busy?'disabled':''} ${click(entrar)}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#fff" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" opacity=".8"/><path fill="#fff" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z" opacity=".6"/><path fill="#fff" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z" opacity=".9"/></svg>${S.busy?'Entrando…':'Entrar con Google'}</button>
  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
- <p class="muted" style="margin:0;font-size:12px;line-height:1.5;text-align:center">Al entrar aceptas que tus datos se usen solo para conectar trabajadores y patrones de la construcción. Tu INE se revisa a mano y no se publica.</p></div>`}
+ <p class="muted" style="margin:0;font-size:12px;line-height:1.5;text-align:center">Al entrar aceptas que tus datos se usen solo para conectar trabajadores y patrones de la construcción. Tu INE no se publica. Lee el <a href="privacidad.html">aviso de privacidad</a>.</p></div>`}
 
 function quien(){return `<div class="body"><p class="muted" style="margin:0;font-size:15px">¿Cómo vas a usar Hay Jale?</p>
  <button type="button" class="btn" ${click(()=>{S.hist=[];go('regTrabajador')})}>Busco jale</button>
@@ -306,6 +310,11 @@ async function guardarPatron(){
  })}
 
 function paywall(k){const w=k==='w';
+ if(TIENDA)return `<div class="card" role="dialog" aria-label="Función no disponible" style="display:flex;flex-direction:column;gap:12px">
+  <span class="h" style="font-size:20px;line-height:1.2">${w?'Tu cuenta no incluye decir Jalo':'Tu cuenta no incluye ver contactos'}</span>
+  <span style="font-size:15px;line-height:1.5">${w?'Puedes seguir viendo todo el jale del mapa.':S.patron&&S.patron.primeraVacante?'Puedes seguir viendo los perfiles y publicando vacantes.':'Al publicar tu primera vacante tienes <strong>30 días gratis</strong> para ver nombres y escribirles por WhatsApp.'}</span>
+  ${!w&&!(S.patron&&S.patron.primeraVacante)?`<button type="button" class="btn" ${click(()=>go('vacante'))}>Publicar vacante gratis</button>`:''}
+  <button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>set({pw:null}))}>Entendido</button></div>`;
  return `<div class="card" role="dialog" aria-label="Desbloquear" style="border:2px solid #C2410C;display:flex;flex-direction:column;gap:12px;background:#FFFBF5">
   <span class="h" style="font-size:20px;line-height:1.2">${w?'Esta obra te está esperando':'Ya hay gente lista para tu obra'}</span>
   <span style="font-size:15px;line-height:1.5">${w?'Para decirle <strong>Jalo</strong> activa <strong>Trabajador Verificado</strong>.':'Publica tu primera vacante y tienes <strong>30 días gratis</strong> para ver nombres y escribirles por WhatsApp. Después, plan <strong>Contratista</strong>.'}</span>
@@ -357,11 +366,47 @@ function perfil(){const w=S.selPerfil;if(!w)return '';const c=S.contactoVisto[w.
  ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola ${c.nombre.split(' ')[0]}, te vi en Hay Jale. Tengo jale de ${(w.oficios||[''])[0]}, ¿te interesa?`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`
   :S.pw==='e'?paywall('e'):`<button type="button" class="btn" ${S.busy?'disabled':''} ${click(()=>verContacto(w.id))}>${puedeContactar()?WA_ICO+'Ver su WhatsApp':LOCK+'Desbloquear contacto'}</button>`}
  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
+ ${reportarUI('perfil',w.id,w.id)}
  </div>`}
 async function verContacto(uid){
  if(!S.user){S.quiere='patron';go('entrar');return}
  if(!puedeContactar()){set({pw:'e'});return}
  await trabajo(async()=>{try{const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()}catch(e){if(String(e.code).includes('permission')){S.pw='e';return}throw e}})}
+
+// ---------- Reportar y ocultar ----------
+const MOTIVOS=['Datos falsos','Fraude o cobro indebido','Ofensivo o discriminatorio','No es de construcción','Otro'];
+// Lo oculto se guarda solo en este celular: es la lista de cuentas que la persona ya no quiere ver.
+const OCULTOS=new Set((()=>{try{const a=JSON.parse(localStorage.getItem('hj_ocultos'));return Array.isArray(a)?a:[]}catch(e){return []}})());
+const guardarOcultos=()=>{try{localStorage.setItem('hj_ocultos',JSON.stringify([...OCULTOS]))}catch(e){}};
+function ocultar(uid){OCULTOS.add(uid);guardarOcultos();S.perfiles=S.vacantes=null;S.rep=null;S.selVac=null;if(S.screen==='perfil')S.screen=S.hist.pop()||'buscar';render();window.scrollTo(0,0);cargar(S.screen);toast('Listo, ya no te va a salir')}
+// tipo: 'perfil' o 'vacante'; id: documento reportado; uid: cuenta dueña.
+function reportarUI(tipo,id,uid){
+ if(S.user&&S.user.uid===uid)return '';
+ if(S.rep!==id)return `<button type="button" class="tog" style="text-align:center;border:0;background:transparent;color:#57534E" ${click(()=>set({rep:id,error:''}))}>Reportar u ocultar</button>`;
+ return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><span class="lbl">¿Qué pasó?</span>
+  ${MOTIVOS.map(m=>`<button type="button" class="tog" ${S.busy?'disabled':''} ${click(()=>reportar(tipo,id,uid,m))}>${m}</button>`).join('')}
+  <button type="button" class="tog" ${click(()=>ocultar(uid))}>Solo ocultar, sin reportar</button>
+  <button type="button" class="tog" style="text-align:center;font-weight:700" ${click(()=>set({rep:null}))}>Cancelar</button></div>`}
+async function reportar(tipo,id,uid,motivo){
+ if(!LISTO.cuentas){location.href=waLink(WHATSAPP_HAYJALE,`Quiero reportar ${tipo==='perfil'?'un perfil':'una vacante'} de Hay Jale. Motivo: ${motivo}. Clave: ${id}`);return}
+ if(!S.user){S.quiere=null;go('entrar');return}
+ await trabajo(async()=>{await llamar('/reporte',{tipo,id,motivo});ocultar(uid);toast('Gracias. Recibimos tu reporte y ya no te va a salir.')})}
+
+// ---------- Borrar mi cuenta ----------
+function borrar(){if(!S.user)return entrarV();
+ return `<div class="body"><h2 class="h" style="margin:0;font-size:24px">¿Borrar tu cuenta para siempre?</h2>
+  <p style="margin:0;font-size:15px;line-height:1.5">Se borran tu perfil, tu nombre, tu WhatsApp, tus vacantes, tus "Jalo", tu verificación de INE y tu acceso. No se puede deshacer.</p>
+  ${planVigente()?`<p class="card" style="margin:0;font-size:15px;line-height:1.5;background:#FEF3C7;border-color:#FDE68A">Tu plan está activo hasta el ${S.plan.hasta.toDate().toLocaleDateString('es-MX')}. Si borras tu cuenta, lo pierdes.</p>`:''}
+  <p class="muted" style="margin:0;font-size:13px;line-height:1.5">Guardamos solo los comprobantes de pago y los reportes, como explica el <a href="privacidad.html#borrar">aviso de privacidad</a>.</p>
+  ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}
+  ${LISTO.cuentas?`<button type="button" class="btn" style="background:#B91C1C" ${S.busy?'disabled':''} ${click(borrarCuenta)}>${S.busy?'Borrando…':'Sí, borrar mi cuenta'}</button>`
+   :`<a class="btn" style="background:#B91C1C" href="${waLink(WHATSAPP_HAYJALE,`Quiero borrar mi cuenta de Hay Jale. Mi correo de la cuenta es ${S.user.email||''}.`)}" target="_blank" rel="noopener">Pedir que borren mi cuenta</a>`}
+  <button type="button" class="btn out" ${S.busy?'disabled':''} ${click(back)}>No, regresar</button></div>`}
+async function borrarCuenta(){await trabajo(async()=>{
+ await llamar('/cuenta/borrar');
+ await F.signOut(auth).catch(()=>{});await cargarCuenta(null);
+ Object.assign(S,{hist:[],screen:'inicio',perfiles:null,vacantes:null,misVac:null,misJalos:null,jalosPatron:null,contactoVisto:{},selPerfil:null,selVac:null,regSel:[],tipoSel:null});
+ toast('Tu cuenta quedó borrada')})}
 
 let pickMap;
 function vacante(){if(!S.patron)return `<div class="body"><p>Primero completa los datos de tu empresa.</p><button class="btn" type="button" ${click(()=>go('regPatron'))}>Completar datos</button></div>`;
@@ -426,7 +471,7 @@ function vacCard(v,big){const yo=S.perfil?MCOORD[S.perfil.muni]:null;const d=yo?
   ${v.jalos?`<span style="font-size:13px;font-weight:700;color:#9A3412">${v.jalos} ${v.jalos===1?'persona ya le dijo':'personas ya le dijeron'} Jalo</span>`:''}
   ${big?(ya?`<div style="background:#E8F5EC;color:#14532D;border-radius:10px;padding:12px;font-size:14px;font-weight:600;line-height:1.45">✓ Ya le avisamos que quieres jalar. Le aparece tu perfil.</div>
     ${c?`<a class="btn green" href="${waLink(c.whatsapp,`Hola, vi su vacante de ${v.oficio} en Hay Jale y quiero jalar.`)}" target="_blank" rel="noopener">${WA_ICO}Escribirle por WhatsApp</a>`:`<button type="button" class="btn green" ${click(()=>verContactoPatron(v.patronUid))}>${WA_ICO}Ver su WhatsApp</button>`}`
-   :S.pw==='w'?paywall('w'):`<button type="button" class="btn" style="font-weight:800;font-size:18px" ${S.busy?'disabled':''} ${click(()=>jalo(v))}>Jalo</button>`):''}
+   :S.pw==='w'?paywall('w'):`<button type="button" class="btn" style="font-weight:800;font-size:18px" ${S.busy?'disabled':''} ${click(()=>jalo(v))}>Jalo</button>`)+reportarUI('vacante',v.id,v.patronUid):''}
  </div>`}
 function mapa(){
  if(!S.vacantes)return '<div class="body"><p class="muted">Buscando jale…</p></div>';
@@ -460,6 +505,7 @@ async function jalo(v){
 async function verContactoPatron(uid){await trabajo(async()=>{const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()})}
 
 function planes(){const t=S.rol==='trabajador';
+ if(TIENDA)return `<div class="body"><div class="card"><strong>Tu plan:</strong> ${planVigente()?'activo hasta el '+S.plan.hasta.toDate().toLocaleDateString('es-MX'):(t&&fundadorVigente())?'Fundador, gratis hasta el 30 de abril de 2027':(S.rol==='patron'&&pruebaPatron())?'Prueba gratis de 30 días':'Básico'}</div></div>`;
  const fila=(n,p,d,dest,plan,monto)=>`<div class="card" style="display:flex;flex-direction:column;gap:6px;${dest?'border:2px solid #C2410C':''}"><div style="display:flex;justify-content:space-between;gap:8px"><span class="h" style="font-size:18px">${n}</span><span style="font-weight:700;color:#C2410C;white-space:nowrap">${p}</span></div><span class="muted" style="font-size:14px;line-height:1.45">${d}</span>${pagoAuto()&&S.user&&plan?`<button type="button" class="btn${dest?'':' out'}" style="min-height:48px;margin-top:4px" ${click(()=>pagar(plan))} ${S.busy?'disabled':''}>${S.busy?'Abriendo Mercado Pago…':'Pagar $'+monto}</button>`:''}</div>`;
  const pc=precioContratista();
  return `<div class="body" style="gap:10px">
@@ -484,21 +530,27 @@ function cuenta(){if(!S.user)return entrarV();const c=S.contacto||{};
   ${!S.perfil?`<button type="button" class="tog" ${click(()=>go('regTrabajador'))}>También busco jale: crear perfil de trabajador</button>`:''}
   ${!S.patron?`<button type="button" class="tog" ${click(()=>go('regPatron'))}>También ocupo gente: registrar mi empresa</button>`:''}
   ${S.admin?`<button type="button" class="btn dark" ${click(()=>go('admin'))}>Administrador</button>`:''}
-  <button type="button" class="btn out" ${click(async()=>{await F.signOut(auth);S.hist=[];set({screen:'inicio',perfiles:null,vacantes:null})})}>Cerrar sesión</button></div>`}
+  <button type="button" class="btn out" ${click(async()=>{await F.signOut(auth);S.hist=[];set({screen:'inicio',perfiles:null,vacantes:null})})}>Cerrar sesión</button>
+  ${OCULTOS.size?`<button type="button" class="tog" ${click(()=>{OCULTOS.clear();guardarOcultos();set({perfiles:null,vacantes:null});toast('Listo, ya te vuelven a salir')})}>Volver a mostrar a quienes oculté (${OCULTOS.size})</button>`:''}
+  ${S.admin?'':`<button type="button" class="tog" style="color:#B91C1C" ${click(()=>go('borrar'))}>Borrar mi cuenta</button>`}
+  <a class="muted" style="font-size:13px;text-align:center;padding:10px" href="privacidad.html">Aviso de privacidad</a></div>`}
 
 function admin(){if(!S.admin)return '<div class="body"><p>Solo para administradores.</p></div>';const a=S.adminData;if(!a)return '<div class="body"><p class="muted">Cargando…</p></div>';
  const fila=(x,col)=>`<div class="card" style="display:flex;flex-direction:column;gap:8px"><div style="font-weight:700">${esc(x.nombreCorto)} · ${esc(col==='perfiles'?(x.oficios||[]).join(', '):x.tipo)}</div><div class="muted" style="font-size:13px">${esc(x.muni)} · ${hace(x.creado)}</div>
   <button type="button" class="tog" ${click(()=>adminContacto(x.id))}>${S.contactoVisto[x.id]?esc(S.contactoVisto[x.id].nombre+' · '+S.contactoVisto[x.id].whatsapp):'Ver nombre completo y WhatsApp'}</button>
   <div class="grid2"><button type="button" class="btn green" style="min-height:44px;font-size:14px" ${click(()=>adminIne(col,x.id))}>INE verificada</button><button type="button" class="btn out" style="min-height:44px;font-size:14px" ${click(()=>adminPlan(x.id,30))}>Activar plan 30 días</button></div></div>`;
  return `<div class="body" style="gap:12px"><div class="card"><strong>${a.verif}</strong> trabajadores con INE verificada.</div>
+  ${a.rep?`<span class="lbl">Reportes (${a.rep.length})</span>${a.rep.map(x=>`<div class="card" style="display:flex;flex-direction:column;gap:8px"><div style="font-weight:700">${esc(x.motivo)}</div><div class="muted" style="font-size:14px">${x.tipo==='perfil'?'Perfil':'Vacante'}: ${esc(x.titulo)}</div>${x.texto?`<div style="font-size:14px">${esc(x.texto)}</div>`:''}
+   <div class="grid2"><button type="button" class="btn" style="min-height:44px;font-size:14px;background:#B91C1C" ${click(()=>cerrarReporte(x.id,true))}>Quitar de la app</button><button type="button" class="btn out" style="min-height:44px;font-size:14px" ${click(()=>cerrarReporte(x.id,false))}>Está bien, dejar</button></div></div>`).join('')||'<span class="muted">Ninguno</span>'}`:''}
   <span class="lbl">Trabajadores con INE pendiente (${a.trab.length})</span>${a.trab.map(x=>fila(x,'perfiles')).join('')||'<span class="muted">Ninguno</span>'}
   <span class="lbl">Patrones sin verificar (${a.pat.length})</span>${a.pat.map(x=>fila(x,'patrones')).join('')||'<span class="muted">Ninguno</span>'}
   ${S.error?`<p class="err" role="alert">${esc(S.error)}</p>`:''}</div>`}
+async function cerrarReporte(id,quitar){await trabajo(async()=>{await llamar('/reportes/cerrar',{id,quitar});S.adminData=null;S.perfiles=S.vacantes=null;toast(quitar?'Listo: ya no sale en la app':'Reporte cerrado');cargar('admin')})}
 async function adminContacto(uid){await trabajo(async()=>{const r=await F.getDoc(D('contactos',uid));if(r.exists())S.contactoVisto[uid]=r.data()})}
 async function adminIne(col,uid){await trabajo(async()=>{await F.updateDoc(D(col,uid),{ine:true});S.adminData=null;S.perfiles=null;toast('Listo: INE verificada');cargar('admin')})}
 async function adminPlan(uid,dias){await trabajo(async()=>{await F.setDoc(D('planes',uid),{activo:true,hasta:new Date(Date.now()+dias*864e5),activadoPor:S.user.uid,act:F.serverTimestamp()});toast(`Plan activo por ${dias} días`)})}
 
-const VIEWS={inicio,entrar:entrarV,quien,regTrabajador,regPatron,listoTrabajador,mapa,buscar,perfil,vacante,vacantePublicada,misVacantes,planes,cuenta,admin};
+const VIEWS={inicio,entrar:entrarV,quien,regTrabajador,regPatron,listoTrabajador,mapa,buscar,perfil,vacante,vacantePublicada,misVacantes,planes,cuenta,borrar,admin};
 const NAV_T=[['mapa','Jale'],['planes','Planes'],['cuenta','Cuenta']];
 const NAV_P=[['buscar','Buscar'],['vacante','Publicar'],['misVacantes','Mis vacantes'],['planes','Planes'],['cuenta','Cuenta']];
 function render(){
@@ -533,6 +585,7 @@ if(auth){
   if(u&&!antes)revisarRegreso();
  });
 }
+if('serviceWorker' in navigator&&!emu)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__S=S;
 if(emu)window.__go=go;
 if(emu&&auth)window.__emuLogin=(sub,email,name)=>F.signInWithCredential(auth,F.GoogleAuthProvider.credential(JSON.stringify({sub,email,email_verified:true,name})));
