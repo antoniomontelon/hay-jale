@@ -135,7 +135,7 @@ service cloud.firestore {
         || isAdmin();
       allow delete: if signed() && resource.data.patronUid == me() || isAdmin();
     }
-    // Límites por plan. Cada vacante ocupa un cupo, menos las del plan constructora, que no tiene límite.
+    // Límites por plan. Cada vacante ocupa un cupo, menos las del plan Ilimitado (`constructora`), que no tiene límite.
     // Contratista (y su prueba gratis): 3 abiertas a la vez. Particular: 1 gratis en su prueba y 1 por cada pago.
     function planEs(uid, nombre) {
       return planActivo(uid) && get(ruta('planes', uid)).data.get('plan', '') == nombre;
@@ -186,14 +186,14 @@ service cloud.firestore {
         && jaloNuevo(request.resource.data.vacanteId)
         && getAfter(ruta('jalos', request.resource.data.vacanteId + '_' + me())).data.patronUid == request.resource.data.patronUid;
     }
-    // Vista: el patrón abrió el WhatsApp de este trabajador. Id = patrón_trabajador. En la prueba: 10 al día y 50 en total. Con plan: 20 al día.
+    // Vista: el patrón abrió el WhatsApp de este trabajador. Id = patrón_trabajador. En la prueba: 10 al día y 50 en total. Con plan, al día: Una vacante 10, Contratista 20, Ilimitado 50.
     match /vistas/{id} {
       allow get: if signed() && id.split('_')[0] == me();
       allow create: if signed() && request.resource.data.patronUid == me()
         && id == me() + '_' + request.resource.data.trabajadorUid
         && esTrabajador(request.resource.data.trabajadorUid)
         && esPatron(me()) && patronVerificado(me())
-        && (planPatron(me()) ? topeContado('vistas', id, 20) : pruebaVigente(me()) && topeContado('vistas', id, 10) && totalContado('vistas') <= 50);
+        && (planPatron(me()) ? topeContado('vistas', id, planEs(me(), 'constructora') ? 50 : planEs(me(), 'particular') ? 10 : 20) : pruebaVigente(me()) && topeContado('vistas', id, 10) && totalContado('vistas') <= 50);
     }
     match /topes/{id} {
       allow get: if signed() && id in [me() + '_jalos', me() + '_vistas'];

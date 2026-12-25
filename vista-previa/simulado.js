@@ -34,7 +34,7 @@ const firebaseConfig={projectId:'vista-previa'},WHATSAPP_HAYJALE='520000000000',
 const VISTA=(()=>{
  const dia=864e5,hace=d=>new Date(Date.now()-d*dia);
  const PERSONAS=[
-  ['contratista','Contratista en prueba gratis'],['conplan','Contratista con plan'],['constructora','Constructora con plan'],['particular','Particular, primera vacante'],
+  ['contratista','Contratista en prueba gratis'],['conplan','Contratista con plan'],['constructora','Constructora con plan Ilimitado'],['particular','Particular, primera vacante'],
   ['vencido','Patrón con la prueba terminada'],['sinine','Patrón sin INE'],['trabajador','Trabajador con INE'],['trabsinine','Trabajador sin INE']];
  const datos=()=>{const d={};
   const patron=(id,tipo,nombre,muni,x={})=>{d['patrones/'+id]={tipo,muni,nombreCorto:tipo.startsWith('Particular')?'Particular':nombre,ine:true,creado:hace(40),...x};d['contactos/'+id]={nombre,whatsapp:'520000000000'}};
@@ -72,7 +72,7 @@ const VISTA=(()=>{
   return d};
  let actual='';
  const usar=async id=>{actual=id;toast('');document.querySelector('.toast')?.remove();
-  Object.assign(S,{hist:[],draft:{},error:'',pw:null,quiere:null,busy:false,perfiles:null,vacantes:null,misVac:null,misJalos:null,jalosPatron:null,contactoVisto:{},selPerfil:null,selVac:null,regSel:[],tipoSel:null,pick:null,mapView:null,muni:'Todos',oficio:'Todos',screen:'inicio'});
+  Object.assign(S,{hist:[],draft:{},error:'',pw:null,quiere:null,busy:false,perfiles:null,vacantes:null,misVac:null,misJalos:null,jalosPatron:null,contactoVisto:{},selPerfil:null,selVac:null,planSel:null,regSel:[],tipoSel:null,pick:null,mapView:null,muni:'Todos',oficio:'Todos',screen:'inicio'});
   if(!id){await F.entrar(null);render();return}
   await F.entrar({uid:id,email:id+'@ejemplo.mx',displayName:''});S.screen=S.rol==='patron'?'buscar':'mapa';render();window.scrollTo(0,0);cargar(S.screen)};
  const reiniciar=()=>{F.cargarDatos(datos());return usar(actual.startsWith('nueva')?'':actual)};
@@ -85,7 +85,7 @@ const VISTA=(()=>{
   if(ruta==='/reportes')return {reportes:[]};
   return {ok:true}};
  const ir=async url=>{if(url==='ine'){await servidor('/ine/revisar');await cargarCuenta(S.user);S.pw=null;S.perfiles=null;S.hist=[];S.screen='cuenta';toast('Vista previa: tu INE quedó verificada sin mandar nada')}
-  else if(url.startsWith('pago:')){F.poner(F.ref('planes',S.user.uid),{activo:true,plan:url.slice(5),pago:'e'+Date.now(),hasta:new Date(Date.now()+30*dia)});await cargarCuenta(S.user);S.hist=[];S.screen='cuenta';toast('Vista previa: plan activado sin cobrar nada')}
+  else if(url.startsWith('pago:')){F.poner(F.ref('planes',S.user.uid),{activo:true,plan:url.slice(5),pago:'e'+Date.now(),hasta:new Date(Date.now()+30*dia)});await cargarCuenta(S.user);await seguir();toast('Vista previa: plan activado sin cobrar nada')}
   else toast('Vista previa: aquí se abre WhatsApp')};
  const nombres=g=>{for(const [k,[a,b]] of Object.entries(MCOORD))L.marker([a,b],{interactive:false,icon:L.divIcon({className:'',html:`<div style="transform:translate(-50%,8px);width:max-content;font:600 11px Inter,sans-serif;color:#78716C">${k}</div>`,iconSize:[0,0]})}).addTo(g)};
  const barra=()=>{const b=document.getElementById('vista');b.innerHTML=`<strong>Vista previa con datos de ejemplo</strong><label for="vquien">Entrar como</label><select id="vquien"><option value="">Visitante, sin cuenta</option>${PERSONAS.map(([i,t])=>`<option value="${i}">${t}</option>`).join('')}</select><button type="button" id="vrei">Empezar de nuevo</button>`;

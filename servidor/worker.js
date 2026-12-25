@@ -21,8 +21,8 @@ function planInfo(plan, ahora = Date.now()) {
   const P = {
     trabajador: { titulo: 'Hay Jale · Trabajador Verificado (30 días)', precio: 49 },
     contratista: { titulo: 'Hay Jale · Plan Contratista (30 días)', precio: ahora < FIN_PRECIO_FUNDADOR ? 199 : 299 },
-    constructora: { titulo: 'Hay Jale · Plan Constructora (30 días)', precio: 799 },
-    particular: { titulo: 'Hay Jale · Vacante Particular (30 días)', precio: 149 },
+    constructora: { titulo: 'Hay Jale · Plan Ilimitado (30 días)', precio: 1499 },
+    particular: { titulo: 'Hay Jale · Una vacante (30 días)', precio: 149 },
   };
   return P[plan] || null;
 }
